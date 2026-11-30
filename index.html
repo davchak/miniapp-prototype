@@ -313,6 +313,7 @@
   .mrow-b .is-due { color: var(--warn); font-weight: 600; }
   .mday { width: 34px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; }
   .mday b { font-size: 17px; font-weight: 600; }
+  .mday.is-now .caps, .mday.is-now b { color: var(--accent-tx); }
   .mst { flex: none; font-size: 13px; font-weight: 600; color: var(--ink2); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .mst svg { font-size: 15px; }
   .mst.s-prog { color: var(--accent-tx); } .mst.s-done { color: var(--yes); }
@@ -592,10 +593,10 @@
 
   var TX = {
     en: {
-      needs: 'Needs you', cfT: 'Confirm your week', cfS: 'You missed Monday’s call. This is new for you:', cfMore: 'Details, or something does not fit',
-      later: 'Rest of the week', dlShort: 'deadline', slS: 'The deadline was yesterday and there is no pull request yet.',
+      needs: 'Needs you', cfT: 'Confirm your week', cfS: 'You missed Monday’s call. This is new for you:', cfMore: 'Details',
+      later: 'Rest of the week', thisWeek: 'This week', dlShort: 'deadline', slCap: 'deadline was yesterday',
       ciCard: 'Friday check-in', allClear: 'Nothing needs you right now.',
-      voiceHint: 'Stuck, running late or something changed? Tell the agent by voice message in the chat.',
+      voiceHint: 'Something changed? Tell the agent by voice message in the chat.',
       who2: ['Intern', 'Team lead'], decT: 'Decisions', teamT: 'Team 1',
       ghNote2: 'Not started yet. It shows as in progress once your branch is on GitHub.',
       tabs: ['My week', 'Team'], steps: ['Map', 'Today', 'My week', 'Changes', 'A slip', 'Meeting', 'Check-in', 'Lead'],
@@ -648,10 +649,10 @@
             'The team sees the week’s map (every task, its owner, its deadline, done or not), the changes from each call, and respect.']
     },
     ru: {
-      needs: 'Ждёт тебя', cfT: 'Подтверди свою неделю', cfS: 'Тебя не было на созвоне в понедельник. Вот что нового:', cfMore: 'Подробнее, или что-то не подходит',
-      later: 'Дальше на неделе', dlShort: 'дедлайн', slS: 'Дедлайн был вчера, а PR пока нет.',
+      needs: 'Ждёт тебя', cfT: 'Подтверди свою неделю', cfS: 'Тебя не было на созвоне в понедельник. Вот что нового:', cfMore: 'Подробнее',
+      later: 'Дальше на неделе', thisWeek: 'Эта неделя', dlShort: 'дедлайн', slCap: 'дедлайн был вчера',
       ciCard: 'Пятничный чек-ин', allClear: 'Сейчас от тебя ничего не нужно.',
-      voiceHint: 'Что-то мешает, не успеваешь или что-то изменилось? Скажи агенту голосовым в чате.',
+      voiceHint: 'Что-то изменилось? Скажи агенту голосовым в чате.',
       who2: ['Стажёр', 'Тимлид'], decT: 'Решения', teamT: 'Команда 1',
       ghNote2: 'Ещё не начато. «В работе» появится, когда твоя ветка будет на GitHub.',
       tabs: ['Моя неделя', 'Команда'], steps: ['Карта', 'Сегодня', 'Моя неделя', 'Изменения', 'Не успеваю', 'Созвон', 'Чек-ин', 'Тимлид'],
@@ -1109,9 +1110,9 @@
       }).join('') + '</div><button type="button" class="btn primary wide press" data-act="confirm2">' + t('confirm') + '</button>' +
       '<button type="button" class="tlink" data-act="chg-open" style="align-self:center">' + t('cfMore') + '</button>');
     var s = S.slip;
-    if (s.step === 'q') return needWrap('<h2>' + L(TASK.risk.t) + '</h2><p class="sub">' + t('slS') + ' ' + t('q') + '</p><div class="ans4">' +
+    if (s.step === 'q') return needWrap('<h2>' + t('q') + '</h2><div class="ans4">' +
       ANS.map(function (a) { return '<button type="button" class="press" data-act="ans:' + a.k + '">' + L(a.t) + '</button>'; }).join('') +
-      '</div><button type="button" class="tlink" data-act="trail-open" style="align-self:flex-start">' + t('history') + '</button>');
+      '</div><button type="button" class="tlink" data-act="trail-open" style="align-self:flex-start">' + t('history') + '</button>', L(TASK.risk.t) + ' · ' + t('slCap'));
     if (s.step === 'fix') {
       var f = FIX[s.ans], a = ANS.filter(function (x) { return x.k === s.ans; })[0];
       var body = f.rows ? '<div class="need-rows">' + f.rows.map(function (r) {
@@ -1135,18 +1136,20 @@
       var pick = S.lead[x.id] || 0, done = S.leadDone[x.id];
       var h = '<div class="lcard" id="lead-' + x.id + '"><span class="caps">' + L(x.kind) + '</span><span class="chg-t">' + L(x.t) + '</span>' + delta(x) + '<p class="why">' + L(x.why) + '</p>';
       if (done) h += '<span class="mark is-yes">' + I.check + t('leadDone') + L(x.opts[pick]) + '</span>';
-      else h += '<p class="st">' + t('leadSug') + L(x.opts[0]) + '</p><div class="seg2">' + x.opts.map(function (o, i) {
-        return '<button type="button" data-act="lopt:' + x.id + ':' + i + '" aria-pressed="' + (pick === i ? 'true' : 'false') + '">' + L(o) + '</button>';
-      }).join('') + '</div><button type="button" class="btn primary wide press" data-act="ldec:' + x.id + '">' + t('leadOk') + '</button>';
+      /* the agent's suggestion is the one big button; the other option is a quiet link */
+      else h += '<button type="button" class="btn primary wide press" data-act="ldec:' + x.id + '">' + L(x.opts[0]) + '</button>' +
+        '<button type="button" class="tlink" data-act="ldec2:' + x.id + '" style="align-self:center">' + L(x.opts[1]) + '</button>';
       return h + '</div>';
     }).join('');
   }
   function taskState(id) { return S.done[id] ? 'done' : (S.prog[id] ? 'prog' : 'not'); }
-  function dayRows(from) {   /* one plain row per session; tap it to move it */
+  function dayRows(from) {   /* one list, one kind of row, one tap: the task with its details and where it can move */
     return sesList().filter(function (x) { return x.d >= from; }).map(function (x) {
-      var T = TASK[x.task];
-      return '<button type="button" class="mrow" id="slot-' + x.id + '" data-act="move:' + x.id + '"><span class="mday"><span class="caps">' + DOW[lang][x.d] + '</span><b class="num">' + DNUM[x.d] + '</b></span>' +
-        '<span class="mrow-b"><b>' + L(T.t) + '</b><small class="num">' + tm(x.s, x.h) + (T.dl === x.d ? ' · ' + t('dlShort') : '') + '</small></span><span class="chev-r">' + I.right + '</span></button>';
+      var T = TASK[x.task], st = taskState(x.id), now = x.d === TODAY, due = T.dl === x.d;
+      var info = '<small class="num">' + tm(x.s, x.h) + (due && !now ? ' · ' + t('dlShort') : '') + '</small>' + (due && now ? '<small class="is-due">' + t('dlToday') + '</small>' : '');
+      return '<button type="button" class="mrow" id="slot-' + x.id + '" data-act="task:' + x.id + '"><span class="mday' + (now ? ' is-now' : '') + '"><span class="caps">' + DOW[lang][x.d] + '</span><b class="num">' + DNUM[x.d] + '</b></span>' +
+        '<span class="mrow-b"><b>' + L(T.t) + '</b>' + info + '</span>' +
+        (st !== 'not' ? '<span class="mst s-' + st + '">' + (st === 'done' ? I.check + t('done') : t('stProg')) + '</span>' : '') + '<span class="chev-r">' + I.right + '</span></button>';
     }).join('');
   }
   function shChg() {
@@ -1160,10 +1163,14 @@
     }
     var b = booked();
     var h = head(t('week'), capFirst(dayText(TODAY)) + ' · ' + (lang === 'ru' ? 'занято ' + b + ' из ' + hh(HOURS) : b + ' of ' + hh(HOURS) + ' booked')) + need();
+    h += lbl(t('thisWeek')) + '<div class="group">' + dayRows(TODAY) + '</div>';
+    return h + '<p class="note">' + t('voiceHint') + '</p><button type="button" class="tlink" data-act="settings" style="align-self:flex-start;padding:0 4px">' + t('setRec') + '</button>';
+  }
+  function vMeOld(h) {
     h += lbl(t('today')) + '<div class="group">' + sesList().filter(function (x) { return x.d === TODAY; }).map(function (x) {
       var T = TASK[x.task], st = taskState(x.id), due = T.dl === TODAY;
       return '<button type="button" class="mrow" data-act="task:' + x.id + '"><span class="mrow-b"><b>' + L(T.t) + '</b><small class="num">' + tm(x.s, x.h) + ' · <span class="' + (due ? 'is-due' : '') + '">' +
-        (due ? t('dlToday') : t('dlOn') + dowLc(T.dl)) + '</span></small></span><span class="mst s-' + st + '">' + (st === 'done' ? I.check + t('done') : (st === 'prog' ? t('stProg') : t('stNot'))) +
+        (due ? t('dlToday') : t('dlOn') + dowLc(T.dl)) + '</span></small></span><span class="mst s-' + st + '">' + (st === 'done' ? I.check + t('done') : (st === 'prog' ? t('stProg') : '')) +
         '</span><span class="chev-r">' + I.right + '</span></button>';
     }).join('') + '</div>';
     h += lbl(t('later')) + '<div class="group">' + dayRows(TODAY + 1) + '</div>';
@@ -1193,8 +1200,16 @@
     var h = '<p class="eyebrow is-plain num">' + capFirst(dayText(x.d)) + ' · ' + tm(x.s, x.h) + '</p><h2>' + L(T.t) + '</h2><p class="sub">' + L(PIECE[x.pc]) + '</p>';
     h += '<div class="plain">' + kv([['done', T.done], ['goal', T.goal], ['pri', t('pri')[T.pri]], ['dl', capFirst(dayText(T.dl)) + (T.wait ? ' · ' + L(T.wait) : '')]]).replace('class="kv"', 'class="kv" style="padding-top:0"') + '</div>';
     if (st === 'done') return h + '<p class="note">' + t('merge') + '</p><a class="btn soft wide" href="#" data-act="pr">PR #' + T.prn + I.out + '</a>';
-    if (st === 'prog') return h + '<p class="note">' + t('prDraft') + '</p><a class="btn primary wide press" href="#" data-act="openpr:' + id + '">' + t('makePr') + I.out + '</a>';
-    return h + '<p class="note">' + t('ghNote2') + '</p>';
+    if (st === 'prog') h += '<p class="note">' + t('prDraft') + '</p><a class="btn primary wide press" href="#" data-act="openpr:' + id + '">' + t('makePr') + I.out + '</a>';
+    /* when to work is the person's choice: the same sheet offers the free slots before the deadline */
+    var slots = freeSlots(id);
+    h += sec(t('mvEyebrow')) + '<div class="group">' + slots.map(function (f) {
+      var on = f[0] === x.d && f[1] === x.s;
+      return '<button type="button" class="pick" data-act="pick:' + f[0] + ':' + f[1] + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (f[2] ? ' disabled' : '') + '><span class="num">' + capFirst(dayText(f[0])) + ' · ' + tm(f[1], x.h) +
+        (f[2] ? ' <small>· ' + t('mvLate') + '</small>' : '') + '</span>' + I.check + '</button>';
+    }).join('') + '</div>';
+    if (slots.some(function (f) { return f[2]; })) h += '<button type="button" class="tlink" data-act="ask-anton" style="align-self:flex-start;padding:0 4px">' + t('mvAsk') + '</button>';
+    return h;
   }
   function shTrail() { return '<h2>' + L(TASK.risk.t) + '</h2>' + trail(); }
 
@@ -1308,6 +1323,7 @@
     else if (a === 'orig') { S.orig[v] = !S.orig[v]; render(); }
     else if (a === 'confirm2') { S.confirmed = true; buzz(); render(); toast(t('weekOk')); }
     else if (a === 'chg-open') openSheet({ kind: 'chg' });
+    else if (a === 'ldec2') { S.lead[v] = 1; S.leadDone[v] = true; buzz(); render(); }
     else if (a === 'ci2') {
       S.ci[v] = +p[2];
       var cur = CI[S.ciIdx];
