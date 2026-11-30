@@ -1,0 +1,1386 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light dark"><script src="https://telegram.org/js/telegram-web-app.js?65"></script><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;padding:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>PM Agent Mini App</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Layout: one phone-sized app on a quiet page. Soft grouped ground, white cards,
+     one blue accent, system type so it reads as part of the phone. Green, amber and red
+     are used only for state: done, moved or waiting, not done.
+     Two radii: 18px for cards, 14px for controls. The week's map also has a wide layout
+     for a shared screen: chains run left to right once the app is 700px or wider. */
+  :root {
+    --page: #E6E8EE; --bg: #F1F2F6; --surface: #FFFFFF; --fill: #EEF0F4; --line: #E3E5EB;
+    --ink: #12141A; --ink2: #5A606C; --ink3: #8A8F9A;
+    --accent: #0A6CFF; --accent-tx: #0A5FE0; --accent-soft: #E7F0FF; --on-accent: #FFFFFF;
+    --yes: #16794A; --yes-soft: #E1F5EA; --warn: #8F5500; --warn-soft: #FFF1D6; --no: #B93229; --no-soft: #FDE9E7;
+    --bar: rgba(255, 255, 255, .82); --scrim: rgba(12, 14, 20, .38); --shadow: 0 12px 40px rgba(18, 22, 32, .16);
+    --sheet: #F1F2F6; --sheet-card: #FFFFFF; --sheet-line: #E3E5EB; --sheet-fill: #EEF0F4; --seg-on: #FFFFFF;
+    --h1: #4C8DF6; --h2: #E0678F; --h3: #2FA398; --h4: #D58A35; --h5: #8674E0;
+    --r-card: 18px; --r-ctl: 14px;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-sheet: cubic-bezier(.32, .72, 0, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --page: #050608; --bg: #0D0E12; --surface: #1A1C22; --fill: #262931; --line: #2C2F38;
+      --ink: #F1F2F5; --ink2: #A6ABB6; --ink3: #747986;
+      --accent: #2F7DF6; --accent-tx: #7DB0FF; --accent-soft: #16284A; --on-accent: #FFFFFF;
+      --yes: #5AD197; --yes-soft: #133022; --warn: #F2BD5B; --warn-soft: #3A2C0D; --no: #FF8E84; --no-soft: #3C1917;
+      --bar: rgba(26, 28, 34, .82); --scrim: rgba(0, 0, 0, .55); --shadow: 0 12px 40px rgba(0, 0, 0, .5);
+      --sheet: #1A1C22; --sheet-card: #262931; --sheet-line: #363A45; --sheet-fill: #343844; --seg-on: #4A4F5C;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --page: #050608; --bg: #0D0E12; --surface: #1A1C22; --fill: #262931; --line: #2C2F38;
+    --ink: #F1F2F5; --ink2: #A6ABB6; --ink3: #747986;
+    --accent: #2F7DF6; --accent-tx: #7DB0FF; --accent-soft: #16284A; --on-accent: #FFFFFF;
+    --yes: #5AD197; --yes-soft: #133022; --warn: #F2BD5B; --warn-soft: #3A2C0D; --no: #FF8E84; --no-soft: #3C1917;
+    --bar: rgba(26, 28, 34, .82); --scrim: rgba(0, 0, 0, .55); --shadow: 0 12px 40px rgba(0, 0, 0, .5);
+    --sheet: #1A1C22; --sheet-card: #262931; --sheet-line: #363A45; --sheet-fill: #343844; --seg-on: #4A4F5C;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html { height: 100%; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+  body { height: 100%; margin: 0; overflow: hidden; background: var(--page); color: var(--ink); font: 400 16px/1.35 var(--font); }
+  button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; text-align: left; cursor: pointer;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  a { color: inherit; text-decoration: none; touch-action: manipulation; }
+  h1, h2, h3, p, ol, ul, dl, dd { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  svg { display: block; width: 1em; height: 1em; flex: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  .pad { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .press { transition: transform 120ms var(--ease-out); }
+  .press:active { transform: scale(.97); }
+  .num { font-variant-numeric: tabular-nums; }
+  .caps { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink2); }
+
+  /* page and prototype bar */
+  .stage { height: calc(100% + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: center; }
+  .proto { width: 100%; max-width: 430px; padding-block: 8px 6px; display: flex; flex-direction: column; gap: 5px; flex: none; }
+  .steps { position: relative; display: flex; gap: 3px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .steps::-webkit-scrollbar { display: none; }
+  .step { height: 32px; min-width: 28px; padding: 0 8px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 13px; font-weight: 600; color: var(--ink2); background: var(--surface); white-space: nowrap; flex: none; border: 1.5px solid transparent; }
+  .step span { display: none; }
+  .step[aria-current="true"] { background: var(--ink); color: var(--bg); }
+  .step[aria-current="true"] span { display: inline; }
+  .step.is-cand { background: transparent; border-color: var(--ink3); border-style: dashed; }
+  .step.is-cand[aria-current="true"] { background: var(--ink); border-color: var(--ink); border-style: solid; }
+  .lang { display: flex; background: var(--surface); border-radius: 16px; padding: 2px; flex: none; }
+  .lang button { height: 28px; min-width: 32px; padding: 0 7px; border-radius: 14px; font-size: 12px; font-weight: 700; color: var(--ink2); text-align: center; letter-spacing: .02em; }
+  .lang button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .proto-note { font-size: 11px; color: var(--ink2); display: flex; gap: 12px; align-items: center; }
+  .proto-note > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .proto-note > button { color: var(--accent-tx); font-weight: 600; padding: 4px 0; flex: none; }
+  #protoBig { display: none; }
+  @media (min-width: 760px) { #protoBig { display: inline; } }
+
+  /* the app */
+  .app { position: relative; flex: 1; min-height: 0; width: 100%; max-width: 430px; overflow: hidden; background: var(--bg);
+    display: flex; flex-direction: column; border-radius: 22px 22px 0 0; container-type: inline-size; container-name: app; }
+  @media (min-width: 520px) and (min-height: 700px) {
+    .stage { padding-bottom: 20px; height: 100%; }
+    .app { max-height: 860px; border-radius: 30px; box-shadow: var(--shadow); }
+  }
+  .stage.is-big .app, .stage.is-big .proto { max-width: 1120px; }
+  .view { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 18px;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; }
+  .view.has-main { padding-bottom: calc(168px + env(safe-area-inset-bottom, 0px)); }
+  /* children keep their own height: the view scrolls, nothing is squeezed */
+  .view > *, .sheet-sc > * { flex-shrink: 0; }
+  .view.nav > * { animation: enter 200ms var(--ease-out) both; }
+  @keyframes enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 2px 4px 4px; }
+  .hd h1 { font: 700 30px/1.1 var(--font); letter-spacing: -.022em; }
+  .hd .sub { color: var(--ink2); font-size: 15px; margin-top: 4px; text-wrap: balance; }
+  .gear { width: 44px; height: 44px; margin: -6px -8px 0 0; display: inline-flex; align-items: center; justify-content: center; color: var(--ink2); font-size: 24px; flex: none; }
+  .av { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none;
+    font-size: 14px; font-weight: 700; color: #fff; background: var(--h1); }
+  .av.sm { width: 26px; height: 26px; font-size: 12px; }
+  .av-1 { background: var(--h1); } .av-2 { background: var(--h2); } .av-3 { background: var(--h3); } .av-4 { background: var(--h4); } .av-5 { background: var(--h5); }
+  .lbl { padding: 8px 4px 0; }
+  .group { background: var(--surface); border-radius: var(--r-card); overflow: hidden; }
+  .group > * + * { border-top: 1px solid var(--line); }
+  .note { font-size: 14px; color: var(--ink2); padding: 0 4px; text-wrap: pretty; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: var(--r-ctl);
+    font-weight: 600; font-size: 16px; text-align: center; }
+  .btn.primary { background: var(--accent); color: var(--on-accent); }
+  .btn.soft { background: var(--fill); color: var(--ink); }
+  .btn.wide { width: 100%; min-height: 52px; font-size: 17px; }
+  .btn[disabled] { opacity: .45; pointer-events: none; }
+  .tlink { color: var(--accent-tx); font-weight: 600; font-size: 15px; min-height: 44px; display: inline-flex; align-items: center; gap: 4px; }
+  .seg2, .seg5 { display: grid; background: var(--fill); border-radius: var(--r-ctl); padding: 3px; gap: 3px; }
+  .seg2 { grid-template-columns: repeat(2, 1fr); } .seg5 { grid-template-columns: repeat(5, 1fr); }
+  .maptop > .seg2 { background: var(--line); }
+  .seg2 button, .seg5 button { min-height: 44px; border-radius: 11px; text-align: center; font-weight: 600; font-size: 15px; color: var(--ink2); padding: 0 6px; }
+  .seg2 button[aria-pressed="true"], .seg5 button[aria-pressed="true"] { background: var(--seg-on); color: var(--ink); }
+
+  /* details that open on a tap */
+  .more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 220ms var(--ease-out); }
+  .open > .more { grid-template-rows: 1fr; }
+  .more-in { overflow: hidden; min-height: 0; }
+  .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; font-size: 14px; padding-top: 12px; }
+  .kv dt { color: var(--ink2); }
+  .smart { padding-top: 12px; }
+  .smart + .kv { padding-top: 6px; }
+  .chev { color: var(--ink3); font-size: 18px; transition: transform 200ms var(--ease-out); }
+  .open > * > .chev, .open > * > * > .chev { transform: rotate(180deg); }
+
+  /* today */
+  .attn { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-card); background: var(--warn-soft); width: 100%; }
+  .attn-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--ink); }
+  .attn-tx b { font-size: 16px; font-weight: 600; }
+  .attn-cta { flex: none; background: var(--surface); color: var(--warn); font-weight: 700; font-size: 14px; padding: 9px 14px; border-radius: var(--r-ctl); }
+  .attn.is-ok { background: var(--yes-soft); }
+  .attn.is-ok .tick { color: var(--yes); font-size: 22px; }
+  .ses { background: var(--surface); border-radius: var(--r-card); padding: 16px; display: flex; flex-direction: column; }
+  .ses-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; width: 100%; }
+  .ses-time { color: var(--ink2); font-size: 14px; font-weight: 500; }
+  .ses-title { grid-column: 1; font: 600 19px/1.2 var(--font); letter-spacing: -.01em; }
+  .ses.is-first .ses-title { font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+  .ses-piece { grid-column: 1 / -1; color: var(--ink2); font-size: 15px; }
+  .ses-dl { grid-column: 1 / -1; margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: var(--ink2); }
+  .ses-dl svg { font-size: 15px; }
+  .ses-dl.is-due { color: var(--warn); }
+  .ses-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; min-height: 46px; }
+  .ses .btn.primary { min-width: 124px; }
+  .run { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; color: var(--accent-tx); background: var(--accent-soft); padding: 0 14px; border-radius: var(--r-ctl); min-height: 40px; white-space: nowrap; }
+  .run i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+  .pr { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--accent-tx); min-height: 44px; white-space: nowrap; }
+  .pr.is-none { color: var(--ink3); font-weight: 500; }
+  .donepill { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: var(--r-ctl); background: var(--yes-soft); color: var(--yes); font-weight: 700; font-size: 15px; }
+  .donepill svg { font-size: 18px; }
+  .after-done { font-size: 13px; color: var(--ink2); margin-top: 8px; }
+  .just { animation: pop 260ms var(--ease-out) both; }
+  @keyframes pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+
+  /* my week */
+  .cap { background: var(--surface); border-radius: var(--r-card); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .cap-n { font-size: 16px; color: var(--ink2); }
+  .cap-n b { font: 700 30px/1 var(--font); letter-spacing: -.02em; color: var(--ink); }
+  .cap-bar { position: relative; height: 12px; border-radius: 6px; background: var(--fill); overflow: hidden; }
+  .cap-fill { position: absolute; inset: 0 auto 0 0; border-radius: 6px; background: var(--accent); transition: width 320ms var(--ease-out), background-color 200ms ease; }
+  .cap-note { font-size: 13px; color: var(--ink2); }
+  .cap.is-over .cap-fill { background: var(--no); }
+  .cap.is-over .cap-note { color: var(--no); font-weight: 600; }
+  .day { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 12px 14px; align-items: start; }
+  .day-h { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 4px; }
+  .dnum { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; }
+  .day.is-now .dnum { background: var(--accent); color: var(--on-accent); }
+  .day.is-now .dow { color: var(--accent-tx); }
+  .day-b { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .slot { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: var(--r-ctl); min-height: 52px;
+    border: 1.5px dashed var(--accent); background: transparent; transition: background-color 200ms ease, border-color 200ms ease; }
+  .slot-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .slot-n { font-weight: 600; font-size: 15px; }
+  .slot-t { font-size: 13px; color: var(--ink2); }
+  .slot .chev-r { color: var(--ink3); font-size: 16px; }
+  .slot.is-ok { border-color: transparent; background: var(--accent-soft); }
+  .slot.is-missed { border: 1.5px solid transparent; background: var(--warn-soft); }
+  .slot.is-missed .slot-t { color: var(--warn); font-weight: 600; }
+  .slot.is-done { border: 1.5px solid transparent; background: var(--yes-soft); }
+  .slot.is-done .slot-t, .slot.is-done .chev-r { color: var(--yes); font-weight: 600; }
+  .busy, .dline { font-size: 14px; color: var(--ink2); padding: 4px 2px; display: flex; align-items: center; gap: 8px; min-height: 28px; }
+  .busy i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink3); flex: none; margin: 0 4px; }
+  .dline { align-items: flex-start; }
+  .dline svg { font-size: 15px; margin-top: 2px; }
+
+  /* changes */
+  .chg { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 12px 14px; }
+  .chg-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 2px 0; }
+  .kline { display: inline-flex; align-items: center; gap: 3px; }
+  .kline .chev { font-size: 15px; }
+  .chg-t { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; }
+  .delta { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .delta s { color: var(--ink2); font-weight: 400; }
+  .delta .arr { color: var(--ink3); padding: 0 2px; }
+  .st { font-size: 13px; color: var(--ink2); }
+  .mark { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 11px; border-radius: 10px; font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .mark.is-new { background: var(--accent-soft); color: var(--accent-tx); }
+  .mark.is-yes { background: var(--yes-soft); color: var(--yes); }
+  .mark.is-no { background: var(--fill); color: var(--ink2); }
+  .mark svg { font-size: 15px; }
+  .said { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; color: var(--ink2); }
+  .said svg { font-size: 15px; }
+  .chg .more { grid-column: 1 / -1; }
+  .who-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; width: 100%; min-height: 56px; }
+  .who-row .nm { font-weight: 600; }
+  .who-row .sm2 { color: var(--ink2); font-size: 14px; flex: 1; min-width: 0; }
+  .sub-rows { padding: 0 14px 6px 50px; display: flex; flex-direction: column; }
+  .sub-rows .chg { padding: 10px 0; border-top: 1px solid var(--line); }
+  .alldone { text-align: center; padding: 18px 16px; display: flex; flex-direction: column; gap: 4px; align-items: center; background: var(--yes-soft); border-radius: var(--r-card); }
+  .alldone b { font-size: 17px; }
+  .alldone span:not(.bigtick) { font-size: 14px; color: var(--ink2); }
+  .bigtick { width: 44px; height: 44px; border-radius: 50%; background: var(--yes); color: var(--surface); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 6px; }
+  .entry { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; min-height: 60px; background: var(--surface); border-radius: var(--r-card); }
+  .entry-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .entry-b b { font-weight: 600; font-size: 16px; }
+  .entry-b small { font-size: 13px; color: var(--ink2); }
+  .entry .chev-r { color: var(--ink3); font-size: 18px; }
+
+  /* team: the week's map */
+  .seg3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tile { background: transparent; border-radius: var(--r-card); padding: 10px 12px 9px; display: flex; flex-direction: column; gap: 1px;
+    box-shadow: inset 0 0 0 1px var(--line); transition: background-color 160ms ease, box-shadow 160ms ease; }
+  .tile b { font: 700 26px/1.05 var(--font); letter-spacing: -.02em; }
+  .tile span { font-size: 13px; color: var(--ink2); font-weight: 500; }
+  .tile[aria-pressed="true"] { background: var(--surface); box-shadow: inset 0 0 0 1px transparent; }
+  .tile.t-done b { color: var(--yes); } .tile.t-moved b { color: var(--warn); }
+  .goalg { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
+  .goalg h3 { font: 600 18px/1.25 var(--font); letter-spacing: -.01em; text-wrap: balance; padding: 0 4px 2px; }
+  .goalg > .caps { padding: 0 4px; }
+  .chain { background: var(--surface); border-radius: var(--r-card); padding: 4px 0; display: flex; flex-direction: column; }
+  .then { display: flex; align-items: center; gap: 5px; height: 16px; padding-left: 20px; color: var(--ink3); font-size: 11px; font-weight: 600; }
+  .then svg { font-size: 16px; }
+  .then i { font-style: normal; }
+  .par { display: grid; grid-template-columns: 1fr; gap: 1px; background: var(--line); border-radius: var(--r-card); overflow: hidden; }
+  .par .node { background: var(--surface); }
+  .maptop { display: flex; flex-direction: column; gap: 12px; }
+  .node { display: flex; align-items: center; gap: 10px; padding: 9px 14px; min-height: 56px; transition: opacity 200ms ease; min-width: 0; }
+  .node.is-dim { opacity: .3; }
+  .node-b { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .node-b b { font-weight: 600; font-size: 15px; line-height: 1.25; }
+  .node-b small { font-size: 13px; color: var(--ink2); display: flex; flex-wrap: wrap; align-items: center; gap: 0 5px; }
+  /* the status sits on the name line, so it can never be read as the next task's */
+  .nst { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; white-space: nowrap; }
+  .nst svg { font-size: 1em; }
+  .nst s { font-weight: 400; }
+  .nst.s-done { color: var(--yes); }
+  .nst.s-moved { color: var(--warn); }
+  .nst.s-now { color: var(--accent-tx); }
+  @container app (min-width: 700px) {
+    .view:not(.is-map) > * { width: 100%; max-width: 560px; align-self: center; }
+    .maptop { flex-direction: row; align-items: stretch; gap: 16px; }
+    .maptop > .seg2 { width: 320px; align-self: center; }
+    .maptop > .seg3 { flex: 1; max-width: 520px; }
+    .goalg h3 { font-size: 24px; }
+    .chain { flex-direction: row; align-items: center; padding: 8px; }
+    .chain .node { flex: 1; }
+    .node { padding: 12px 14px; min-height: 68px; }
+    .node-b b { font-size: 19px; }
+    .node-b small { font-size: 16px; }
+    .node .av.sm { width: 34px; height: 34px; font-size: 14px; }
+    .then { height: auto; padding: 0; }
+    .then svg { transform: rotate(-90deg); font-size: 26px; }
+    .then i { display: none; }
+    .par { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; background: transparent; overflow: visible; }
+    .par .node { border-radius: var(--r-card); }
+  }
+  /* team: people */
+  .person { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding: 12px 14px; align-items: start; }
+  .person-n { font-weight: 600; font-size: 16px; min-height: 34px; display: flex; align-items: center; gap: 6px; }
+  .person-n small { font-weight: 500; font-size: 13px; color: var(--ink2); }
+  .frow { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+  .frow-t { flex: 1; min-width: 0; min-height: 44px; font-size: 15px; display: flex; flex-direction: column; justify-content: center; padding: 4px 0; }
+  .frow-t small { color: var(--ink2); font-size: 13px; }
+  .clap { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 4px; font-weight: 700; font-size: 14px; color: var(--ink2); }
+  .clap .e { font-size: 16px; line-height: 1; }
+  button.clap { position: relative; padding: 0 11px; border-radius: 18px; background: var(--fill); color: var(--ink); }
+  button.clap::after { content: ""; position: absolute; inset: -5px -4px; }
+  button.clap[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-tx); }
+  button.clap.just .e { animation: clap 360ms var(--ease-out); }
+  @keyframes clap { 0% { transform: scale(1); } 40% { transform: scale(1.45) rotate(-12deg); } 100% { transform: scale(1); } }
+  .wip { font-size: 14px; color: var(--ink2); padding-bottom: 4px; }
+
+  /* bottom: main button and tab bar */
+  .mainbar { position: absolute; left: 0; right: 0; bottom: calc(58px + env(safe-area-inset-bottom, 0px)); padding-block: 22px 12px;
+    background: linear-gradient(to bottom, transparent, var(--bg) 42%); transition: opacity 240ms ease; }
+  .mainbar .btn { max-width: 560px; margin: 0 auto; display: flex; }
+  .mainbar.is-done .btn { background: var(--yes); color: var(--surface); }
+  .tabbar { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bar); border-top: 1px solid var(--line);
+    -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+    padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 58px; max-width: 560px; margin: 0 auto; }
+  /* the one card that appears only when something needs the person */
+  .need { background: var(--surface); border-radius: var(--r-card); padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .need > .caps { color: var(--accent-tx); }
+  .need h2 { font: 700 22px/1.2 var(--font); letter-spacing: -.02em; }
+  .need .sub { color: var(--ink2); font-size: 15px; }
+  .need-rows { display: flex; flex-direction: column; }
+  .need-rows > * + * { border-top: 1px solid var(--line); }
+  .need-rows .ba { padding: 10px 0; }
+  .need-rows .ba .ba-t { color: var(--ink); font-weight: 600; font-size: 16px; }
+  .ans4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ans4 button { min-height: 52px; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--fill); font-weight: 600; font-size: 15px; text-align: center; }
+  .mrow { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; min-height: 64px; }
+  .mrow-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .mrow-b b { font-weight: 600; font-size: 17px; }
+  .mrow-b small { font-size: 14px; color: var(--ink2); }
+  .mrow-b .is-due { color: var(--warn); font-weight: 600; }
+  .mday { width: 34px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .mday b { font-size: 17px; font-weight: 600; }
+  .mst { flex: none; font-size: 13px; font-weight: 600; color: var(--ink2); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .mst svg { font-size: 15px; }
+  .mst.s-prog { color: var(--accent-tx); } .mst.s-done { color: var(--yes); }
+  .mrow .chev-r { color: var(--ink3); font-size: 16px; }
+  .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--ink3); font-size: 11px; font-weight: 600; position: relative; }
+  .tab svg { font-size: 25px; }
+  .tab[aria-current="page"] { color: var(--accent-tx); }
+  .tab .ic { position: relative; }
+  .badge { position: absolute; top: -4px; right: -10px; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; background: var(--no); color: var(--bg);
+    font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+  .badge.is-dot { min-width: 9px; width: 9px; height: 9px; padding: 0; top: -2px; right: -5px; background: var(--accent); }
+
+  /* sheet: inside it the same parts sit one step lighter, so it reads as raised in the dark theme too */
+  .scrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity 260ms ease; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .sheet { --surface: var(--sheet-card); --line: var(--sheet-line); --fill: var(--sheet-fill);
+    position: absolute; left: 0; right: 0; bottom: 0; max-height: 92%; max-width: 620px; margin: 0 auto; background: var(--sheet); border-radius: 24px 24px 0 0; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; transform: translateY(105%); transition: transform 400ms var(--ease-sheet); will-change: transform; }
+  .sheet.on { transform: translateY(0); }
+  .grab { flex: none; height: 28px; display: flex; justify-content: center; align-items: center; touch-action: none; cursor: grab; }
+  .grab i { width: 38px; height: 5px; border-radius: 3px; background: var(--ink3); opacity: .5; }
+  .sheet-sc { overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; }
+  .eyebrow { font-size: 13px; font-weight: 600; color: var(--warn); }
+  .eyebrow.is-plain { color: var(--ink2); }
+  .sheet h2 { font: 700 24px/1.15 var(--font); letter-spacing: -.02em; }
+  .sheet .question { font-size: 17px; line-height: 1.3; }
+  .sheet .sub { color: var(--ink2); font-size: 15px; }
+  .sec { padding: 8px 4px 0; }
+  .ans { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; min-height: 60px; font-weight: 600; font-size: 17px; }
+  .ans > span:nth-child(2) { flex: 1; min-width: 0; }
+  .ans .chev-r { color: var(--ink3); font-size: 18px; }
+  .ico { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--fill); color: var(--ink); font-size: 21px; flex: none; }
+  .hint { font-size: 13px; color: var(--ink2); padding: 0 4px; }
+  .trail { background: var(--surface); border-radius: var(--r-card); padding: 14px 16px; display: flex; flex-direction: column; }
+  .trail li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 10px; position: relative; padding-bottom: 14px; }
+  .trail li:last-child { padding-bottom: 0; }
+  .trail li::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--ink3); margin: 5px 0 0 2px; }
+  .trail li::after { content: ""; position: absolute; left: 6px; top: 18px; bottom: 0; width: 1.5px; background: var(--line); }
+  .trail li:last-child::after { display: none; }
+  .trail li.is-new::before { background: var(--yes); }
+  .trail .when { font-size: 12px; color: var(--ink2); }
+  .trail .what { font-size: 15px; }
+  .trail li > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .ba { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 13px 16px; font-size: 16px; align-items: baseline; }
+  .ba > span:first-child { color: var(--ink2); font-size: 15px; }
+  .ba > span:last-child { text-align: right; font-weight: 600; }
+  .ba s { color: var(--ink2); font-weight: 400; }
+  .ba .arr { color: var(--ink3); padding: 0 2px; }
+  .ba small { display: block; font-size: 13px; font-weight: 500; color: var(--ink2); }
+  .say { background: var(--surface); border-radius: var(--r-card); padding: 16px; font-size: 17px; line-height: 1.35; }
+  .back { color: var(--accent-tx); font-weight: 600; font-size: 15px; min-height: 44px; display: inline-flex; align-items: center; gap: 2px; align-self: flex-start; }
+  .back svg { font-size: 18px; transform: rotate(180deg); }
+  .okbox { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 10px 8px 4px; }
+  .okbox .bigtick { width: 56px; height: 56px; font-size: 32px; margin-bottom: 8px; }
+  .okbox b { font: 700 22px/1.2 var(--font); letter-spacing: -.01em; }
+  .okbox span:not(.bigtick) { color: var(--ink2); font-size: 15px; }
+  .pick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0 14px; min-height: 50px; font-size: 16px; }
+  .pick > span:first-child { flex: 1; min-width: 0; }
+  .pick small { font-size: 13px; color: var(--ink2); }
+  .pick svg { color: var(--accent-tx); font-size: 20px; visibility: hidden; }
+  .pick[aria-pressed="true"] { font-weight: 600; }
+  .pick[aria-pressed="true"] svg { visibility: visible; }
+  .pick[disabled] { color: var(--ink3); pointer-events: none; }
+  .nrow { padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+  .nrow b { font-weight: 600; font-size: 15px; }
+  .nrow small { font-size: 13px; color: var(--ink2); }
+  .nrow.is-ask b { font-weight: 500; font-size: 16px; line-height: 1.3; }
+  .trl { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; color: var(--accent-tx); }
+  .plain { background: var(--surface); border-radius: var(--r-card); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.35; }
+  .lcard { background: var(--surface); border-radius: var(--r-card); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+  .lcard .why { font-size: 14px; color: var(--ink2); padding-bottom: 4px; }
+  .lcard .seg2 { margin-top: 2px; }
+  .lcard .btn { margin-top: 6px; }
+  .lcard .mark { align-self: flex-start; margin-top: 4px; white-space: normal; padding-block: 6px; }
+  .ci { display: flex; flex-direction: column; gap: 6px; }
+  .ci > span { font-size: 14px; color: var(--ink2); }
+
+  .toast { position: absolute; left: 16px; right: 16px; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; pointer-events: none; }
+  .toast span { background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 500; padding: 10px 14px; border-radius: var(--r-ctl); text-align: center;
+    opacity: 0; transform: translateY(8px); transition: opacity 180ms ease, transform 180ms var(--ease-out); max-width: 420px; }
+  .toast.on span { opacity: 1; transform: none; }
+
+  @media (hover: hover) and (pointer: fine) {
+    .tab:hover { color: var(--ink2); }
+    .tab[aria-current="page"]:hover { color: var(--accent-tx); }
+    .step:hover { color: var(--ink); }
+    .step[aria-current="true"]:hover { color: var(--bg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .press, .sheet, .more, .cap-fill, .node { transition-duration: 1ms; }
+    .view.nav > *, .just, button.clap.just .e { animation: none; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .tabbar { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+</style>
+
+<div class="stage" id="stage">
+  <div class="proto pad">
+    <nav class="steps" id="steps" aria-label="Prototype screens"></nav>
+    <div class="proto-note"><span id="protoNote"></span><button type="button" data-act="big" id="protoBig"></button><button type="button" data-act="reset" id="protoReset"></button>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-act="lang:ru" id="lang-ru">RU</button>
+        <button type="button" data-act="lang:en" id="lang-en">EN</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app" id="app">
+    <main class="view pad" id="view"></main>
+    <div class="mainbar pad" id="mainbar" hidden></div>
+    <nav class="tabbar" aria-label="Sections"><div class="tabs pad" id="tabs"></div></nav>
+    <div class="scrim" id="scrim" data-act="sheet-close"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-hidden="true">
+      <div class="grab" id="grab"><i></i></div>
+      <div class="sheet-sc pad" id="sheetBody"></div>
+    </div>
+    <div class="toast" id="toast" aria-live="polite"><span></span></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var KEY = 'pmma-lang';
+  var lang = 'en';
+  try { lang = localStorage.getItem(KEY) || ''; } catch (e) { lang = ''; }
+  if (lang !== 'ru' && lang !== 'en') lang = ((navigator.language || '').toLowerCase().indexOf('ru') === 0) ? 'ru' : 'en';
+  var NB = ' ';
+  function L(o) { return o == null ? '' : (typeof o === 'string' ? o : o[lang]); }
+
+  /* ---------- icons ---------- */
+  function sv(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
+  var I = {
+    today: sv('<circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
+    week: sv('<rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+    changes: sv('<path d="M4 8.5h14.5M15 5l3.5 3.5L15 12M20 15.5H5.5M9 12l-3.5 3.5L9 19"/>'),
+    team: sv('<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5c.5-3.4 2.9-5.2 6-5.2s5.5 1.8 6 5.2"/><circle cx="17.2" cy="9.3" r="2.5"/><path d="M16.6 14.4c2.4.1 4 1.5 4.5 4"/>'),
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.6.6 0 0 0 .9.5l11-6.8a.6.6 0 0 0 0-1L8.9 4.7a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg>',
+    check: sv('<path d="M5 12.5l4.6 4.6L19 7.5"/>'),
+    right: sv('<path d="M9 6l6 6-6 6"/>'),
+    down: sv('<path d="M6 9l6 6 6-6"/>'),
+    arrow: sv('<path d="M12 5v13M7 13.5l5 5 5-5"/>'),
+    out: sv('<path d="M8 16l8-8M9.5 8H16v6.5"/>'),
+    clock: sv('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+    stop: sv('<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>'),
+    layers: sv('<path d="M12 4l8.5 4.5L12 13 3.5 8.5 12 4z"/><path d="M4.5 12.5L12 16.5l7.5-4M4.5 16L12 20l7.5-4"/>'),
+    help: sv('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M6 6l3.5 3.5M18 6l-3.5 3.5M6 18l3.5-3.5M18 18l-3.5-3.5"/>'),
+    doc: sv('<path d="M7.5 3.5H14l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M14 3.5V8h4M9 12.5h6M9 16h4"/>'),
+    flag: sv('<path d="M6 20.5V4M6 4.5h11l-2.5 4 2.5 4H6"/>'),
+    sliders: sv('<path d="M4 7h9M17.5 7H20M4 12h3M11.5 12H20M4 17h10M18.5 17H20"/><circle cx="15.2" cy="7" r="2.2"/><circle cx="9.2" cy="12" r="2.2"/><circle cx="16.2" cy="17" r="2.2"/>')
+  };
+
+  /* ---------- example data (invented names and tasks) ---------- */
+  var HOURS = 20, TASKS_N = 14;
+  var DOW = { en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], ru: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] };
+  var DNUM = [30, 1, 2, 3, 4, 5];
+  var TODAY = 1;
+  var PEOPLE = {
+    al: { n: { en: 'Alina', ru: 'Алина' }, av: 1 }, da: { n: { en: 'Dasha', ru: 'Даша' }, av: 2 },
+    il: { n: { en: 'Ilya', ru: 'Илья' }, av: 3 }, so: { n: { en: 'Sonya', ru: 'Соня' }, av: 4 },
+    ti: { n: { en: 'Timur', ru: 'Тимур' }, av: 5 }
+  };
+  var GOAL_W = { en: 'The export works end to end for one pilot site', ru: 'Экспорт работает от начала до конца для одной пилотной площадки' };
+  var GOAL_P = { en: 'Ready for the first pilot users', ru: 'Готовы к первым пользователям пилота' };
+  /* dl = deadline (day of this week), pri = priority the agent proposed */
+  var TASK = {
+    exp: { t: { en: 'Export API', ru: 'API экспорта' }, prn: 131, dl: 1, pri: 'hi', goal: GOAL_W, wait: { en: 'Timur is waiting', ru: 'ждёт Тимур' },
+      done: { en: 'The export returns a CSV for one pilot site.', ru: 'Экспорт отдаёт CSV для одной пилотной площадки.' } },
+    log: { t: { en: 'Login tests', ru: 'Тесты входа' }, prn: 132, dl: 4, pri: 'mid', goal: GOAL_W,
+      done: { en: 'The login test passes ten runs in a row.', ru: 'Тест входа проходит десять раз подряд.' } },
+    risk: { t: { en: 'Risk score report', ru: 'Отчёт по оценке риска' }, prn: 133, dl: 0, pri: 'hi', goal: GOAL_W,
+      done: { en: 'The report opens as PDF and as CSV.', ru: 'Отчёт открывается и в PDF, и в CSV.' } },
+    con: { t: { en: 'Consent screen copy', ru: 'Текст экрана согласия' }, prn: 134, dl: 4, pri: 'mid', goal: GOAL_P,
+      done: { en: 'The copy is approved in review.', ru: 'Текст одобрен на ревью.' } },
+    csv: { t: { en: 'CSV import', ru: 'Импорт CSV' }, prn: 135, dl: 4, pri: 'hi', goal: GOAL_W,
+      done: { en: 'A CSV file from the pilot site loads without errors.', ru: 'CSV-файл с пилотной площадки загружается без ошибок.' } },
+    lerr: { t: { en: 'Login error messages', ru: 'Сообщения об ошибках входа' }, prn: 116, dl: 0, pri: 'mid', goal: GOAL_P,
+      done: { en: 'Every login error says what to do next.', ru: 'Каждая ошибка входа подсказывает, что делать дальше.' } }
+  };
+  var PIECE = {
+    r1: { en: 'PDF layout', ru: 'Вёрстка PDF' }, r2: { en: 'CSV version', ru: 'Версия в CSV' },
+    e1: { en: 'Errors and limits · piece 2 of 2', ru: 'Ошибки и лимиты · часть 2 из 2' },
+    v1: { en: 'Parser · piece 1 of 2', ru: 'Парсер · часть 1 из 2' },
+    v2: { en: 'Checks and errors · piece 2 of 2', ru: 'Проверки и ошибки · часть 2 из 2' },
+    l1: { en: 'Fix the flaky login test', ru: 'Починить нестабильный тест входа' },
+    c1: { en: 'First draft', ru: 'Первый вариант' },
+    le: { en: 'Wrong password and locked account', ru: 'Неверный пароль и блокировка' }
+  };
+  var BUSY = { 2: { en: 'Lectures until 13:00', ru: 'Занятия до 13:00' }, 4: { en: 'Exam until 12:00', ru: 'Экзамен до 12:00' }, 5: { en: 'Review call · 12:00', ru: 'Созвон по итогам · 12:00' } };
+  var FREE = [[1, 17], [2, 14], [2, 16], [3, 14], [3, 16], [4, 17], [5, 10]];
+  var K_HAND = { en: 'Handover', ru: 'Передача' };
+  var CHG = [
+    { id: 'c1', smart: true, kind: { en: 'New task', ru: 'Новая задача' }, t: TASK.con.t, d: { en: 'Fri · 2' + NB + 'h', ru: 'Пт · 2' + NB + 'ч' },
+      ns: { en: 'You · Fri · 2' + NB + 'h', ru: 'Ты · пт · 2' + NB + 'ч' },
+      kv: [['sp', { en: 'Write the copy for the consent screen.', ru: 'Написать текст для экрана согласия.' }],
+           ['me', { en: 'Done means the copy is approved in review.', ru: 'Готово, когда текст одобрен на ревью.' }],
+           ['ac', { en: '2' + NB + 'h, the 20% included. Fits your free hours: 14 of 20' + NB + 'h.', ru: '2' + NB + 'ч вместе с запасом 20%. Помещается в твои часы: 14 из 20' + NB + 'ч.' }],
+           ['re', { en: 'Feeds the goal: ready for the first pilot users.', ru: 'Работает на цель: готовы к первым пользователям пилота.' }],
+           ['ti', { en: 'Deadline Friday. Anton decided it.', ru: 'Дедлайн в пятницу. Решил Антон.' }]] },
+    { id: 'c2', kind: { en: 'Hours changed', ru: 'Часы изменились' }, t: TASK.log.t, old: { en: '1' + NB + 'h', ru: '1' + NB + 'ч' }, d: { en: '2' + NB + 'h', ru: '2' + NB + 'ч' },
+      ns: { en: 'You · 1' + NB + 'h → 2' + NB + 'h', ru: 'Ты · 1' + NB + 'ч → 2' + NB + 'ч' },
+      kv: [['why', { en: 'Two more tests fail on the pilot data.', ru: 'На данных пилота падают ещё два теста.' }],
+           ['dl', { en: 'Friday, unchanged.', ru: 'Пятница, без изменений.' }]] },
+    { id: 'c3', anton: true, kind: K_HAND, t: { en: 'Onboarding emails', ru: 'Онбординг-письма' },
+      old: { en: 'You', ru: 'Ты' }, d: { en: 'Timur', ru: 'Тимур' }, ns: { en: 'You → Timur', ru: 'Ты → Тимур' },
+      kv: [['why', { en: 'You have an exam on Friday.', ru: 'У тебя экзамен в пятницу.' }],
+           ['said', { en: 'Timur said yes on the call. A new owner is Anton’s decision.', ru: 'Тимур сказал «да» на созвоне. Нового владельца назначает Антон.' }]] }
+  ];
+  /* what the Friday check-in asks about: the tasks finished this week */
+  var CI = [{ id: 'lerr', t: TASK.lerr.t }, { id: 'exp', t: TASK.exp.t }];
+  /* the team lead's one status: what waits for a decision, the agent's suggestion first and already chosen */
+  var LEAD = [
+    { id: 'd1', kind: { en: 'New owner', ru: 'Новый владелец' }, t: { en: 'Onboarding emails', ru: 'Онбординг-письма' }, old: { en: 'Dasha', ru: 'Даша' }, d: { en: 'Timur', ru: 'Тимур' },
+      why: { en: 'Dasha has an exam on Friday. Timur said yes and has 6 free hours.', ru: 'У Даши экзамен в пятницу. Тимур согласился, у него есть 6 свободных часов.' },
+      opts: [{ en: 'Give it to Timur', ru: 'Передать Тимуру' }, { en: 'Keep it with Dasha', ru: 'Оставить Даше' }] },
+    { id: 'd2', kind: { en: 'New deadline', ru: 'Новый дедлайн' }, t: TASK.risk.t, old: { en: 'Mon', ru: 'Пн' }, d: { en: 'Wed', ru: 'Ср' },
+      why: { en: 'It took longer: the pilot site needs CSV as well as PDF. Dasha booked a session on Wednesday. Sonya’s Pilot report still fits Friday.',
+             ru: 'Заняло больше времени: пилотной площадке нужен ещё и CSV. Даша запланировала сессию на среду. «Отчёт по пилоту» Сони по-прежнему успевает к пятнице.' },
+      opts: [{ en: 'Wed 2 Dec', ru: 'Среда, 2 дек' }, { en: 'Thu 3 Dec', ru: 'Четверг, 3 дек' }] }
+  ];
+  var OTHERS = [
+    { who: 'il', sum: { en: '1 change · yes', ru: '1 изменение · «да»' }, rows: [
+      { kind: { en: 'New deadline · Anton decided', ru: 'Новый дедлайн · решил Антон' }, t: { en: 'Schema migration, part 2', ru: 'Миграция схемы, часть 2' }, old: { en: 'Tue', ru: 'Вт' }, d: { en: 'Wed', ru: 'Ср' } }] },
+    { who: 'ti', sum: { en: '2 changes · all yes', ru: '2 изменения · все «да»' }, rows: [
+      { kind: K_HAND, t: { en: 'Onboarding emails', ru: 'Онбординг-письма' }, old: { en: 'Dasha', ru: 'Даша' }, d: { en: 'Timur', ru: 'Тимур' } },
+      { kind: { en: 'Hours changed', ru: 'Часы изменились' }, t: { en: 'Test plan for the export', ru: 'Тест-план экспорта' }, old: { en: '2' + NB + 'h', ru: '2' + NB + 'ч' }, d: { en: '4' + NB + 'h', ru: '4' + NB + 'ч' } }] },
+    { who: 'al', sum: { en: '1 change · yes', ru: '1 изменение · «да»' }, rows: [
+      { kind: { en: 'New task', ru: 'Новая задача' }, t: { en: 'Empty states for the dashboard', ru: 'Пустые состояния дашборда' }, d: { en: 'Thu · 3' + NB + 'h', ru: 'Чт · 3' + NB + 'ч' } }] }
+  ];
+  /* the week's map: every task, who does it, its deadline, what moved, and what waits on what */
+  var MAPT = {
+    m1: { t: { en: 'Schema migration, part 1', ru: 'Миграция схемы, часть 1' }, who: 'il', dl: 0, st: 'done' },
+    exp: { t: TASK.exp.t, who: 'da', dl: 1, st: 'now', ses: 's1' },
+    tp: { t: { en: 'Test plan for the export', ru: 'Тест-план экспорта' }, who: 'ti', dl: 4, from: 3, st: 'moved' },
+    m2: { t: { en: 'Schema migration, part 2', ru: 'Миграция схемы, часть 2' }, who: 'il', dl: 2, from: 1, st: 'moved' },
+    csv: { t: TASK.csv.t, who: 'da', dl: 4, st: 'plan' },
+    risk: { t: TASK.risk.t, who: 'da', dl: 0, st: 'not' },
+    prep: { t: { en: 'Pilot report', ru: 'Отчёт по пилоту' }, who: 'so', dl: 4, st: 'plan' },
+    log: { t: TASK.log.t, who: 'da', dl: 4, st: 'plan', ses: 's2' },
+    psf: { t: { en: 'Pilot sign-up form', ru: 'Форма записи на пилот' }, who: 'al', dl: 0, st: 'done' },
+    ccf: { t: { en: 'Colour contrast fixes', ru: 'Правки контраста' }, who: 'al', dl: 1, st: 'done' },
+    lerr: { t: TASK.lerr.t, who: 'da', dl: 0, st: 'done' },
+    con: { t: TASK.con.t, who: 'da', dl: 4, st: 'plan' },
+    esd: { t: { en: 'Empty states for the dashboard', ru: 'Пустые состояния дашборда' }, who: 'al', dl: 3, st: 'plan' },
+    onb: { t: { en: 'Onboarding emails', ru: 'Онбординг-письма' }, who: 'da', dl: 4, st: 'plan' }
+  };
+  var GOALS = [
+    { g: GOAL_W, week: true, chains: [['m1', 'exp', 'tp'], ['m2', 'csv'], ['risk', 'prep']], par: ['log'] },
+    { g: GOAL_P, chains: [], par: ['psf', 'ccf', 'lerr', 'con', 'esd', 'onb'] }
+  ];
+  var TEAM = [
+    { id: 'al', fin: [{ id: 'f1', t: MAPT.psf.t, from: ['ti', 'so', 'il'] }, { id: 'f2', t: MAPT.ccf.t, from: ['so'] }] },
+    { id: 'da', me: true, fin: [{ id: 'f3', t: TASK.lerr.t, from: ['al', 'ti'] }] },
+    { id: 'il', fin: [{ id: 'f4', t: MAPT.m1.t, from: ['al', 'so'] }] },
+    { id: 'so', fin: [], wip: MAPT.prep.t },
+    { id: 'ti', fin: [], wip: MAPT.tp.t }
+  ];
+  /* the latest meeting, read from the meeting document: what got a yes, what is open, what waits for David */
+  var NOTES_YES = [
+    { t: { en: 'Goal of the week: the export works end to end for one pilot site', ru: 'Цель недели: экспорт работает от начала до конца для одной пилотной площадки' }, s: null },
+    { t: MAPT.esd.t, s: { en: 'Alina · Thu · 3' + NB + 'h', ru: 'Алина · чт · 3' + NB + 'ч' } },
+    { t: MAPT.tp.t, s: { en: 'Timur · 2' + NB + 'h → 4' + NB + 'h', ru: 'Тимур · 2' + NB + 'ч → 4' + NB + 'ч' } },
+    { t: MAPT.m2.t, s: { en: 'Ilya · deadline Tue → Wed', ru: 'Илья · дедлайн вт → ср' } }
+  ];
+  var NOTES_Q = [
+    { en: 'Is CSV enough for the pilot site, or do they need Excel too?', ru: 'Пилотной площадке хватит CSV или нужен ещё и Excel?' },
+    { en: 'Do we keep the old login screen for the pilot?', ru: 'Оставляем старый экран входа на время пилота?' }
+  ];
+  var ANS = [
+    { k: 'longer', ic: 'clock', t: { en: 'It took longer', ru: 'Заняло больше времени' } },
+    { k: 'blocked', ic: 'stop', t: { en: 'I am blocked', ru: 'Есть блокер' } },
+    { k: 'other', ic: 'layers', t: { en: 'Other work came in', ru: 'Появились другие задачи' } },
+    { k: 'help', ic: 'help', t: { en: 'I need help', ru: 'Нужна помощь' } }
+  ];
+
+  var TX = {
+    en: {
+      needs: 'Needs you', cfT: 'Confirm your week', cfS: 'You missed Monday’s call. This is new for you:', cfMore: 'Details, or something does not fit',
+      later: 'Rest of the week', dlShort: 'deadline', slS: 'The deadline was yesterday and there is no pull request yet.',
+      ciCard: 'Friday check-in', allClear: 'Nothing needs you right now.',
+      voiceHint: 'Stuck, running late or something changed? Tell the agent by voice message in the chat.',
+      who2: ['Intern', 'Team lead'], decT: 'Decisions', teamT: 'Team 1',
+      ghNote2: 'Not started yet. It shows as in progress once your branch is on GitHub.',
+      tabs: ['My week', 'Team'], steps: ['Map', 'Today', 'My week', 'Changes', 'A slip', 'Meeting', 'Check-in', 'Lead'],
+      trFrom: 'Translated from Russian · show original', trShow: 'Show the translation',
+      leadE: 'Team lead · Team 1', leadT: 'Waiting for your decision', leadSug: 'The agent suggests: ', leadOk: 'Confirm', leadDone: 'Decided: ',
+      leadNote: 'The agent tells you when this list changes. There is no daily message.', leadNone: 'Nothing is waiting for you.',
+      note: 'Prototype · invented data', reset: 'Start over', big: 'Big screen', phone: 'Phone',
+      today: 'Today', first: 'Most important', then: 'Then', none: 'Nothing is planned for today.',
+      slipQ: 'Deadline was yesterday. Need help?', answer: 'Answer',
+      stProg: 'In progress', stNot: 'Not started', makePr: 'Create PR',
+      ghNote: 'Nothing to tap here. Progress comes from GitHub: a branch shows as in progress, an open pull request as done.',
+      done: 'Done', doneLc: 'done · PR open', merge: 'Andrei or Anton will review and merge.',
+      prOpened: 'In the real app this opens GitHub, where you create the pull request. Here it now counts as open.',
+      dlToday: 'Deadline today', dlOn: 'Deadline: ',
+      kDone: 'Done means', kGoal: 'Goal', kWhy: 'Why', kSaid: 'Said yes', kPri: 'Priority', kDl: 'Deadline', flag: 'Flag a problem',
+      pri: { hi: 'High', mid: 'Medium', low: 'Low' }, priSug: 'proposed by the agent',
+      kSp: 'Specific', kMe: 'Measurable', kAc: 'Achievable', kRe: 'Relevant', kTi: 'Time-bound',
+      week: 'My week', proposed: 'You were not on Monday’s call, so one tap confirms your week.', confirmed: 'Confirmed. It is in your calendar.',
+      mvHint: 'Your sessions · tap one to move it', prDraft: 'The agent has drafted the pull request text from this task.',
+      capNote: 'Buffer included: 20% on top of each estimate.', confirm: 'Confirm week', weekOk: 'Week confirmed',
+      missed: 'not finished',
+      mvEyebrow: 'Move this session', mvFree: 'Free in your calendar', mvDone: 'Done', mvLate: 'after the deadline',
+      mvWait: 'Timur is waiting for this. He will see the move.',
+      mvDl: 'Deadlines are Anton’s decision.', mvAsk: 'Ask Anton to move the deadline',
+      askToast: 'In the real app Anton gets the question, with the agent’s suggestion from the team’s capacity.',
+      changes: 'Changes', chSub: 'From Monday’s call. You were not there.', you: 'You', yes: 'Yes', yesLc: 'yes',
+      chLbl: 'new in your week', chHint: 'Confirming your week is your yes to them.', newTag: 'new', notOk: 'not OK',
+      chNo: 'This does not work for me', chUndo: 'It works after all',
+      stWithAnton: 'Anton will give it to someone else or change its scope.', stAntonDec: 'Anton decides', rest: 'The rest of the team',
+      allT: 'Week confirmed', allS: 'That was your yes to the changes below.',
+      ciT: 'Friday check-in', ciE: 'Fri 4 Dec · about a minute',
+      ciSub: 'It helps the agent choose who gets which task. It is not used to judge you.',
+      ciHard: 'How hard was it? 1 easy, 5 hard', ciLike: 'How much did you like it? 1 not at all, 5 a lot',
+      ciSee: 'You, Anton and David can see your answers.', ciSend: 'Send', ciDone: 'Thank you', ciDoneS: 'That was this week’s check-in.',
+      team: 'Team', teamSub: 'Team 1 · 30 Nov – 6 Dec', tseg: ['Week’s map', 'People'],
+      goalK: 'Goal of the week', goalK2: 'Goal', par: 'In parallel', then2: 'then',
+      seg: ['Done', 'Moved', 'Not done'], mWas: 'was ', mDone: 'done', todayLc: 'today',
+      youTag: 'you', wip: 'In progress: ', from: 'Clapped: ', andYou: 'you', respect: 'Give respect',
+      slipEyebrow: 'Deadline was Mon 30 Nov · no pull request yet', q: 'What got in the way, and do you need help?',
+      early: 'Flagging early is always fine. A voice message in the chat works too.',
+      history: 'History', close: 'Close', saidYes: 'You said yes.',
+      prToast: 'In the real app this opens the pull request on GitHub.',
+      notesT: 'Latest meeting', notesE: 'Planning call · Mon 30 Nov', nYes: 'Got a yes', nOpen: 'Still open', nDavid: 'Waiting for David',
+      notesDoc: 'Open the meeting document', docToast: 'In the real app this opens the meeting document in Google Docs.',
+      nTeam: 'The team', nNeedAnton: 'with Anton',
+      setT: 'Settings', toldT: 'Before you start', toldOk: 'OK', setMsg: 'Messages from the agent', setOpt: ['Working hours only', 'Any time'], setMsgNote: 'At most one message a day that you did not ask for.',
+      setRec: 'What is recorded and who sees it',
+      rec: ['The agent reads deadlines, pull requests, the calendar you share, and what is agreed on calls. It does not track what you do: no screen tracking and no timers.',
+            'You see everything that is recorded about you. Anton and David see nothing about you that you cannot see.',
+            'The team sees the week’s map (every task, its owner, its deadline, done or not), the changes from each call, and respect.']
+    },
+    ru: {
+      needs: 'Ждёт тебя', cfT: 'Подтверди свою неделю', cfS: 'Тебя не было на созвоне в понедельник. Вот что нового:', cfMore: 'Подробнее, или что-то не подходит',
+      later: 'Дальше на неделе', dlShort: 'дедлайн', slS: 'Дедлайн был вчера, а PR пока нет.',
+      ciCard: 'Пятничный чек-ин', allClear: 'Сейчас от тебя ничего не нужно.',
+      voiceHint: 'Что-то мешает, не успеваешь или что-то изменилось? Скажи агенту голосовым в чате.',
+      who2: ['Стажёр', 'Тимлид'], decT: 'Решения', teamT: 'Команда 1',
+      ghNote2: 'Ещё не начато. «В работе» появится, когда твоя ветка будет на GitHub.',
+      tabs: ['Моя неделя', 'Команда'], steps: ['Карта', 'Сегодня', 'Моя неделя', 'Изменения', 'Не успеваю', 'Созвон', 'Чек-ин', 'Тимлид'],
+      trFrom: 'Переведено с английского · показать оригинал', trShow: 'Показать перевод',
+      leadE: 'Тимлид · команда 1', leadT: 'Ждёт твоего решения', leadSug: 'Агент предлагает: ', leadOk: 'Подтвердить', leadDone: 'Решено: ',
+      leadNote: 'Агент сообщит, когда этот список изменится. Ежедневных сообщений нет.', leadNone: 'Сейчас ничего не ждёт твоего решения.',
+      note: 'Прототип · данные выдуманы', reset: 'Сначала', big: 'Большой экран', phone: 'Телефон',
+      today: 'Сегодня', first: 'Самое важное', then: 'Потом', none: 'На сегодня ничего не запланировано.',
+      slipQ: 'Дедлайн был вчера. Нужна помощь?', answer: 'Ответить',
+      stProg: 'В работе', stNot: 'Не начато', makePr: 'Создать PR',
+      ghNote: 'Здесь ничего не нужно нажимать. Прогресс берётся из GitHub: ветка — «в работе», открытый PR — «готово».',
+      done: 'Готово', doneLc: 'готово · PR создан', merge: 'Ревью и мёрж — за Андреем или Антоном.',
+      prOpened: 'В настоящем приложении тут откроется GitHub, где ты создаёшь PR. Здесь считаем, что он уже создан.',
+      dlToday: 'Дедлайн сегодня', dlOn: 'Дедлайн: ',
+      kDone: 'Готово, когда', kGoal: 'Цель', kWhy: 'Почему', kSaid: 'Кто сказал «да»', kPri: 'Приоритет', kDl: 'Дедлайн', flag: 'Сообщить о проблеме',
+      pri: { hi: 'Высокий', mid: 'Средний', low: 'Низкий' }, priSug: 'предложил агент',
+      kSp: 'Конкретно', kMe: 'Измеримо', kAc: 'Достижимо', kRe: 'Значимо', kTi: 'Срок',
+      week: 'Моя неделя', proposed: 'Тебя не было на созвоне в понедельник, поэтому неделю подтверждает одно нажатие.', confirmed: 'Подтверждено. Всё уже в календаре.',
+      mvHint: 'Твои сессии · нажми, чтобы перенести', prDraft: 'Агент уже подготовил текст PR по этой задаче.',
+      capNote: 'С запасом: +20% к каждой оценке.', confirm: 'Подтвердить неделю', weekOk: 'Неделя подтверждена',
+      missed: 'не закончено',
+      mvEyebrow: 'Перенести сессию', mvFree: 'Свободно в твоём календаре', mvDone: 'Готово', mvLate: 'после дедлайна',
+      mvWait: 'Этого ждёт Тимур. Он увидит перенос.',
+      mvDl: 'Дедлайны ставит Антон.', mvAsk: 'Попросить Антона перенести дедлайн',
+      askToast: 'В настоящем приложении Антон получит вопрос вместе с предложением агента по загрузке команды.',
+      changes: 'Изменения', chSub: 'С созвона в понедельник. Тебя не было.', you: 'Ты', yes: 'Да', yesLc: 'да',
+      chLbl: 'новое в твоей неделе', chHint: 'Подтверждая неделю, ты говоришь им «да».', newTag: 'новое', notOk: 'не подходит',
+      chNo: 'Мне это не подходит', chUndo: 'Всё-таки подходит',
+      stWithAnton: 'Антон передаст задачу другому или изменит её объём.', stAntonDec: 'Решает Антон', rest: 'Остальная команда',
+      allT: 'Неделя подтверждена', allS: 'Это и было твоё «да» изменениям ниже.',
+      ciT: 'Пятничный чек-ин', ciE: 'пт, 4 дек · около минуты',
+      ciSub: 'Помогает агенту выбирать, кому какую задачу дать. Это не оценка тебя.',
+      ciHard: 'Насколько было сложно? 1 — легко, 5 — сложно', ciLike: 'Насколько понравилось? 1 — совсем нет, 5 — очень',
+      ciSee: 'Твои ответы видят ты, Антон и Давид.', ciSend: 'Отправить', ciDone: 'Спасибо', ciDoneS: 'Это весь чек-ин на эту неделю.',
+      team: 'Команда', teamSub: 'Команда 1 · 30 ноя – 6 дек', tseg: ['Карта недели', 'Люди'],
+      goalK: 'Цель недели', goalK2: 'Цель', par: 'Параллельно', then2: 'затем',
+      seg: ['Готово', 'Перенесено', 'Не сделано'], mWas: 'был ', mDone: 'готово', todayLc: 'сегодня',
+      youTag: 'ты', wip: 'В работе: ', from: 'Похлопали: ', andYou: 'ты', respect: 'Респект',
+      slipEyebrow: 'Дедлайн был в пн, 30 ноя · PR пока нет', q: 'Что помешало и нужна ли помощь?',
+      early: 'За ранний сигнал никто не ругает. Можно и голосовым сообщением в чате.',
+      history: 'История', close: 'Закрыть', saidYes: 'Твоё «да».',
+      prToast: 'В настоящем приложении тут откроется PR на GitHub.',
+      notesT: 'Последний созвон', notesE: 'Планирование недели · пн, 30 ноя', nYes: 'Получили «да»', nOpen: 'Ещё не решено', nDavid: 'Ждут Давида',
+      notesDoc: 'Открыть документ созвона', docToast: 'В настоящем приложении тут откроется документ созвона в Google Docs.',
+      nTeam: 'Команда', nNeedAnton: 'у Антона',
+      setT: 'Настройки', toldT: 'Перед началом', toldOk: 'Понятно', setMsg: 'Сообщения от агента', setOpt: ['В рабочее время', 'В любое время'], setMsgNote: 'Не больше одного сообщения в день по инициативе агента.',
+      setRec: 'Что записывается и кто это видит',
+      rec: ['Агент читает дедлайны, PR, календарь, которым ты делишься, и то, о чём договорились на созвонах. Он не следит за тем, что ты делаешь: никакой слежки за экраном и никаких таймеров.',
+            'Всё, что записано о тебе, ты видишь. Антон и Давид не видят о тебе ничего, чего не видишь ты.',
+            'Команда видит карту недели (каждая задача, её владелец, дедлайн, готово или нет), изменения с каждого созвона и респект.']
+    }
+  };
+  function t(k) { return TX[lang][k]; }
+
+  /* what the agent proposes for each of the four answers */
+  var FIX = {
+    longer: {
+      h: { en: 'Proposed: a new session', ru: 'Предложение: новая сессия' },
+      rows: [[{ en: 'New session', ru: 'Новая сессия' }, null, { en: 'Wed 14:00–16:00 · 2' + NB + 'h', ru: 'ср, 14:00–16:00 · 2' + NB + 'ч' }],
+             [{ en: 'Total hours', ru: 'Всего часов' }, { en: '2' + NB + 'h', ru: '2' + NB + 'ч' }, { en: '4' + NB + 'h', ru: '4' + NB + 'ч' }],
+             [{ en: 'Deadline', ru: 'Дедлайн' }, { en: 'Mon 30 Nov', ru: 'пн, 30 ноя' }, { en: 'Wed 2 Dec', ru: 'ср, 2 дек' }, { en: 'Anton decides', ru: 'решает Антон' }]],
+      note: { en: 'The new deadline is the agent’s suggestion to Anton. Sonya, who waits for this report, will see it.',
+              ru: 'Новый дедлайн — предложение агента Антону. Соня, которая ждёт этот отчёт, его увидит.' },
+      yes: { en: 'Yes, book the session', ru: 'Да, запланировать' },
+      ok: { en: 'Session booked', ru: 'Сессия в календаре' }, okS: { en: 'Wed 14:00–16:00. Anton decides the new deadline.', ru: 'Ср, 14:00–16:00. Новый дедлайн решит Антон.' },
+      st: { en: 'New session Wed · Anton decides the deadline', ru: 'Новая сессия в ср · дедлайн решит Антон' }
+    },
+    blocked: {
+      h: { en: 'The agent will ask Ilya', ru: 'Агент спросит Илью' },
+      say: { en: 'The agent looked for the risk data itself first, and it is not in the shared folder yet. Ilya owns it, so the agent will ask him today. When the data is there, it will propose a new session to you and a new deadline to Anton.',
+             ru: 'Агент сначала сам поискал данные о рисках — в общей папке их пока нет. Они у Ильи, поэтому агент спросит его сегодня. Когда данные будут, он предложит тебе новую сессию, а Антону — новый дедлайн.' },
+      yes: { en: 'Yes, ask Ilya', ru: 'Да, спросить Илью' },
+      ok: { en: 'The question is with Ilya', ru: 'Вопрос у Ильи' }, okS: { en: 'His answer will show up here.', ru: 'Его ответ появится здесь.' },
+      st: { en: 'Waiting for Ilya', ru: 'Ждём Илью' }
+    },
+    other: {
+      h: { en: 'A question for Anton', ru: 'Вопрос Антону' },
+      say: { en: 'What comes first this week: the Risk score report or the Export API? When Anton answers, the agent will rebuild your week and show it to you.',
+             ru: 'Что важнее на этой неделе: отчёт по оценке риска или API экспорта? Когда Антон ответит, агент пересоберёт твою неделю и покажет тебе.' },
+      yes: { en: 'Yes, ask Anton', ru: 'Да, спросить Антона' },
+      ok: { en: 'The question is with Anton', ru: 'Вопрос у Антона' }, okS: { en: 'Nothing changes until he answers.', ru: 'Пока он не ответит, ничего не меняется.' },
+      st: { en: 'Waiting for Anton', ru: 'Ждём Антона' }
+    },
+    help: {
+      h: { en: 'Ask the team', ru: 'Спросить команду' },
+      say: { en: 'Who has an hour this week to help with the Risk score report? The task stays yours.',
+             ru: 'У кого на этой неделе есть час, чтобы помочь с отчётом по оценке риска? Задача остаётся твоей.' },
+      yes: { en: 'Yes, ask the team', ru: 'Да, спросить команду' },
+      ok: { en: 'The question is with the team', ru: 'Вопрос у команды' }, okS: { en: 'The first yes shows up here.', ru: 'Первое «да» появится здесь.' },
+      st: { en: 'Waiting for the team', ru: 'Ждём команду' }
+    }
+  };
+  var TRAIL = [
+    [{ en: 'Mon 23 Nov', ru: 'пн, 23 ноя' }, { en: 'Agreed on the call: 2' + NB + 'h, deadline Mon 30 Nov. You said yes.', ru: 'Договорились на созвоне: 2' + NB + 'ч, дедлайн — пн, 30 ноя. Твоё «да».' }],
+    [{ en: 'Mon 30 Nov', ru: 'пн, 30 ноя' }, { en: 'New fact from the call: the pilot site needs CSV as well as PDF.', ru: 'Новый факт с созвона: пилотной площадке нужен ещё и CSV, не только PDF.' }],
+    [{ en: 'Mon 30 Nov', ru: 'пн, 30 ноя' }, { en: 'The deadline passed with no pull request.', ru: 'Дедлайн прошёл, PR пока нет.' }]
+  ];
+
+  /* ---------- state ---------- */
+  function fresh() {
+    return {
+      tab: 'me', role: 0, ciIdx: 0, tseg: 0, mapf: null, prog: { s1: true }, done: { sa: true }, confirmed: false, clap: {}, who: {}, grp: {}, open: {}, msg: 0, ci: {}, ciSent: false, told: false, lead: {}, leadDone: {}, orig: {},
+      ses: {
+        sa: { task: 'lerr', pc: 'le', d: 0, s: 12, h: 2, h0: 2, past: true },
+        s0: { task: 'risk', pc: 'r1', d: 0, s: 16, h: 2, h0: 2, past: true },
+        s1: { task: 'exp', pc: 'e1', d: 1, s: 10, h: 2, h0: 2 },
+        s2: { task: 'log', pc: 'l1', d: 1, s: 15, h: 2, h0: 2 },
+        s3: { task: 'csv', pc: 'v1', d: 3, s: 10, h: 2, h0: 2 },
+        s4: { task: 'csv', pc: 'v2', d: 4, s: 15, h: 2, h0: 2 },
+        s5: { task: 'con', pc: 'c1', d: 4, s: 13, h: 2, h0: 2 }
+      },
+      ans: { c1: '', c2: '', c3: '' },
+      slip: { step: 'q', ans: null },
+      sheet: null
+    };
+  }
+  var S = fresh();
+
+  /* ---------- helpers ---------- */
+  function mon(d) { return d === 0 ? { en: 'Nov', ru: 'ноя' } : { en: 'Dec', ru: 'дек' }; }
+  function dowLc(d) { return lang === 'ru' ? DOW.ru[d].toLowerCase() : DOW.en[d]; }
+  function dayText(d) { return lang === 'ru' ? dowLc(d) + ', ' + DNUM[d] + ' ' + mon(d).ru : DOW.en[d] + ' ' + DNUM[d] + ' ' + mon(d).en; }
+  function capFirst(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function tm(s, h) { return s + ':00–' + (s + h) + ':00'; }
+  function hh(n) { return n + NB + (lang === 'ru' ? 'ч' : 'h'); }
+  function sesList() {
+    return Object.keys(S.ses).filter(function (id) { return !(id === 's5' && S.ans.c1 === 'no'); })
+      .map(function (id) { var x = S.ses[id]; return { id: id, task: x.task, pc: x.pc, d: x.d, s: x.s, h: (id === 's2' && S.ans.c2 === 'no') ? 1 : x.h, past: x.past }; })
+      .sort(function (a, b) { return a.d - b.d || a.s - b.s; });
+  }
+  function booked() { return sesList().reduce(function (a, x) { return a + x.h; }, 0); }
+  /* changes that still wait for the one tap that confirms the week */
+  function left() { return S.confirmed ? 0 : CHG.filter(function (c) { return !c.anton && S.ans[c.id] !== 'no'; }).length; }
+  function doneCount() { return 4 + (S.done.s1 ? 1 : 0) + (S.done.s2 ? 1 : 0); }
+  function sessionsWord(n) {
+    if (lang === 'en') return n + (n === 1 ? ' session' : ' sessions');
+    var m10 = n % 10, m100 = n % 100;
+    return n + ' ' + (m10 === 1 && m100 !== 11 ? 'сессия' : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'сессии' : 'сессий'));
+  }
+  function av(id, sm) { var p = PEOPLE[id]; return '<span class="av av-' + p.av + (sm ? ' sm' : '') + '" aria-hidden="true">' + L(p.n).charAt(0) + '</span>'; }
+  function delta(o) { return '<span class="delta num">' + (o.old ? '<s>' + L(o.old) + '</s><span class="arr">→</span>' : '') + L(o.d) + '</span>'; }
+  function kv(list) {
+    var lab = { done: 'kDone', goal: 'kGoal', why: 'kWhy', said: 'kSaid', pri: 'kPri', dl: 'kDl', sp: 'kSp', me: 'kMe', ac: 'kAc', re: 'kRe', ti: 'kTi' };
+    return '<dl class="kv">' + list.map(function (r) { return '<dt>' + t(lab[r[0]]) + '</dt><dd>' + L(r[1]) + '</dd>'; }).join('') + '</dl>';
+  }
+  function notesLists() {
+    var yes = NOTES_YES.map(function (n) { return { t: L(n.t), s: n.s ? L(n.s) : t('nTeam') }; }), open = [];
+    CHG.forEach(function (c) {
+      var no = S.ans[c.id] === 'no';
+      if (S.confirmed && !c.anton && !no) yes.push({ t: L(c.t), s: L(c.ns) });
+      else open.push({ t: L(c.t), s: L(c.ns) + (c.anton || no ? ' · ' + t('nNeedAnton') : '') });
+    });
+    return { yes: yes, open: open, q: NOTES_Q };
+  }
+
+  /* ---------- views ---------- */
+  function head(title, sub, gear) {
+    return '<header class="hd"><div><h1>' + title + '</h1><p class="sub">' + sub + '</p></div>' +
+      (gear ? '<button type="button" class="gear" data-act="settings" aria-label="' + t('setT') + '">' + I.sliders + '</button>' : '') + '</header>';
+  }
+  function lbl(text) { return '<p class="lbl caps">' + text + '</p>'; }
+
+  function vToday() {
+    var list = sesList().filter(function (x) { return x.d === TODAY; });
+    var hours = list.reduce(function (a, x) { return a + x.h; }, 0);
+    var h = head(t('today'), capFirst(dayText(TODAY)) + (list.length ? ' · ' + sessionsWord(list.length) + ' · ' + hh(hours) : ''), true);
+    if (S.slip.step === 'done') {
+      h += '<button type="button" class="attn is-ok press" data-act="slip-open"><span class="tick">' + I.check + '</span><span class="attn-tx"><b>' + L(TASK.risk.t) + '</b><span>' + L(FIX[S.slip.ans].st) + '</span></span></button>';
+    } else {
+      h += '<button type="button" class="attn press" data-act="slip-open"><span class="attn-tx"><b>' + L(TASK.risk.t) + '</b><span>' + t('slipQ') + '</span></span><span class="attn-cta">' + t('answer') + '</span></button>';
+    }
+    if (!list.length) return h + '<p class="note" style="padding-top:12px">' + t('none') + '</p>';
+    /* work still to do comes first, most important on top; what is done moves below */
+    list.sort(function (a, b) { return (S.done[a.id] ? 1 : 0) - (S.done[b.id] ? 1 : 0) || a.s - b.s; });
+    var todo = 0, doneLbl = false;
+    list.forEach(function (x) {
+      var T = TASK[x.task], run = S.prog[x.id], open = S.open[x.id], fin = S.done[x.id];
+      var first = !fin && todo === 0;
+      if (fin) { if (!doneLbl) { h += lbl(t('done')); doneLbl = true; } }
+      else { h += lbl(first ? t('first') : t('then')); todo++; }
+      var due = T.dl === TODAY;
+      var dl = '<span class="ses-dl' + (due ? ' is-due' : '') + '">' + I.flag + (due ? t('dlToday') : t('dlOn') + dowLc(T.dl)) + (T.wait ? ' · ' + L(T.wait) : '') + '</span>';
+      /* no Start and no Done to tap: the state is what GitHub shows */
+      var foot;
+      if (fin) foot = '<span class="donepill">' + I.check + t('done') + '</span><a class="pr num" href="#" data-act="pr">PR #' + T.prn + I.out + '</a>';
+      else if (run) foot = '<span class="run"><i></i><span>' + t('stProg') + '</span></span><a class="pr" href="#" data-act="openpr:' + x.id + '">' + t('makePr') + I.out + '</a>';
+      else foot = '<span class="pr is-none">' + t('stNot') + '</span>';
+      h += '<article class="ses' + (first ? ' is-first' : '') + (open ? ' open' : '') + '" id="ses-' + x.id + '">' +
+        '<button type="button" class="ses-main" data-act="toggle:' + x.id + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+          '<span class="ses-time num">' + tm(x.s, x.h) + ' · ' + hh(x.h) + '</span><span class="chev">' + I.down + '</span>' +
+          '<span class="ses-title">' + L(T.t) + '</span>' +
+          '<span class="ses-piece">' + L(PIECE[x.pc]) + '</span>' + (fin ? '' : dl) +
+        '</button>' +
+        '<div class="more"><div class="more-in">' + kv([['done', T.done], ['goal', T.goal], ['pri', t('pri')[T.pri]]]) +
+          (fin ? '' : '<button type="button" class="tlink" data-act="slip-open">' + t('flag') + '</button>') + '</div></div>' +
+        '<div class="ses-foot">' + foot + '</div>' +
+        (fin ? '<p class="after-done">' + t('merge') + '</p>' : (run ? '<p class="after-done">' + t('prDraft') + '</p>' : '')) +
+        '</article>';
+    });
+    return h + '<p class="note">' + t('ghNote') + '</p>';
+  }
+
+  function vWeek() {
+    var b = booked(), over = b > HOURS, list = sesList();
+    var h = head(t('week'), S.confirmed ? t('confirmed') : t('proposed'));
+    var line = lang === 'ru' ? 'Занято <b class="num">' + b + '</b> из ' + hh(HOURS) : '<b class="num">' + b + '</b> of ' + hh(HOURS) + ' booked';
+    var note = over ? (lang === 'ru' ? 'Больше твоих часов. Освободи ' + hh(b - HOURS) + ', чтобы подтвердить.' : 'Over your hours. Free up ' + hh(b - HOURS) + ' to confirm.') : t('capNote');
+    h += '<section class="cap' + (over ? ' is-over' : '') + '"><p class="cap-n">' + line + '</p>' +
+      '<div class="cap-bar" role="img" aria-label="' + b + ' / ' + HOURS + '"><i class="cap-fill" style="width:' + Math.min(100, b / HOURS * 100) + '%"></i></div>' +
+      '<p class="cap-note">' + note + '</p></section>';
+    h += lbl(t('mvHint')) + '<ol class="group">';
+    for (var d = 0; d < 6; d++) {
+      var day = list.filter(function (x) { return x.d === d; });
+      var due = Object.keys(TASK).filter(function (k) { return TASK[k].dl === d && list.some(function (x) { return x.task === k; }) && !list.some(function (x) { return x.task === k && S.done[x.id]; }); });
+      h += '<li class="day' + (d === TODAY ? ' is-now' : '') + '"><div class="day-h"><span class="dow caps">' + DOW[lang][d] + '</span><span class="dnum num">' + DNUM[d] + '</span></div><div class="day-b">';
+      if (BUSY[d] && d !== 5) h += '<p class="busy"><i></i>' + L(BUSY[d]) + '</p>';
+      day.forEach(function (x) {
+        var fin = S.done[x.id], missed = x.past && !fin && S.slip.step !== 'done';
+        var cls = fin ? ' is-done' : (x.past ? (missed ? ' is-missed' : ' is-ok') : (S.confirmed ? ' is-ok' : ''));
+        h += '<button type="button" class="slot press' + cls + '" id="slot-' + x.id + '" data-act="' + (fin ? 'pr' : (x.past ? 'slip-open' : 'move:' + x.id)) + '">' +
+          '<span class="slot-b"><span class="slot-n">' + L(TASK[x.task].t) + '</span><span class="slot-t num">' + tm(x.s, x.h) + ' · ' + (fin ? t('doneLc') : (missed ? t('missed') : hh(x.h))) + '</span></span>' +
+          '<span class="chev-r">' + (fin ? I.check : I.right) + '</span></button>';
+      });
+      if (due.length) h += '<p class="dline">' + I.flag + '<span>' + t('dlOn') + due.map(function (k) { return L(TASK[k].t); }).join(', ') + '</span></p>';
+      if (BUSY[d] && d === 5) h += '<p class="busy"><i></i>' + L(BUSY[d]) + '</p>';
+      if (!day.length && !BUSY[d] && !due.length) h += '<p class="busy">—</p>';
+      h += '</div></li>';
+    }
+    return h + '</ol>';
+  }
+
+  function chgRow(c, mine) {
+    var open = mine && S.open[c.id], no = mine && S.ans[c.id] === 'no';
+    var st = no ? t('stWithAnton') : '';
+    var main = '<span class="kline"><span class="caps">' + L(c.kind) + '</span>' + (mine ? '<span class="chev">' + I.down + '</span>' : '') + '</span>' +
+      '<span class="chg-t">' + L(c.t) + '</span>' + delta(c) + (st ? '<span class="st">' + st + '</span>' : '');
+    var act;
+    if (!mine) act = '<span class="said">' + I.check + t('yesLc') + '</span>';
+    else if (c.anton) act = '<span class="said">' + t('stAntonDec') + '</span>';
+    else if (no) act = '<span class="mark is-no">' + t('notOk') + '</span>';
+    else if (S.confirmed) act = '<span class="mark is-yes">' + I.check + t('yes') + '</span>';
+    else act = '<span class="mark is-new">' + t('newTag') + '</span>';
+    if (!mine) return '<div class="chg"><div class="chg-main">' + main + '</div>' + act + '</div>';
+    var det = c.smart ? '<p class="smart caps">SMART</p>' + kv(c.kv) : kv(c.kv);
+    /* one tap confirms the whole week; saying no to one change is the exception, and it goes to Anton */
+    if (!c.anton && !S.confirmed) det += '<button type="button" class="tlink" data-act="' + (no ? 'accept:' : 'decline:') + c.id + '">' + (no ? t('chUndo') : t('chNo')) + '</button>';
+    return '<div class="chg' + (open ? ' open' : '') + '" id="chg-' + c.id + '">' +
+      '<button type="button" class="chg-main" data-act="toggle:' + c.id + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + main + '</button>' + act +
+      '<div class="more"><div class="more-in">' + det + '</div></div></div>';
+  }
+
+  function vChanges() {
+    var n = left();
+    var h = head(t('changes'), t('chSub'));
+    var need = lang === 'ru' ? 'ждут твоего ответа: ' + n : (n === 1 ? '1 needs your answer' : n + ' need your answer');
+    var after = lang === 'ru' ? 'Твоя неделя после изменений: ' + booked() + ' из ' + hh(HOURS) + ', с запасом.' : 'Your week after the changes: ' + booked() + ' of ' + hh(HOURS) + ', buffer included.';
+    if (S.confirmed) h += '<div class="alldone" id="alldone"><span class="bigtick">' + I.check + '</span><b>' + t('allT') + '</b><span>' + t('allS') + '</span></div>';
+    h += lbl(t('you') + ' · ' + t('chLbl'));
+    h += '<div class="group">' + CHG.map(function (c) { return chgRow(c, true); }).join('') + '</div>';
+    h += '<p class="note num">' + after + (n ? ' ' + t('chHint') : '') + '</p>';
+    h += lbl(t('rest')) + '<div class="group">';
+    OTHERS.forEach(function (g) {
+      var open = S.grp[g.who];
+      h += '<div class="' + (open ? 'open' : '') + '" id="grp-' + g.who + '"><button type="button" class="who-row" data-act="grp:' + g.who + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+        av(g.who, true) + '<span class="nm">' + L(PEOPLE[g.who].n) + '</span><span class="sm2">' + L(g.sum) + '</span><span class="chev">' + I.down + '</span></button>' +
+        '<div class="more"><div class="more-in"><div class="sub-rows">' + g.rows.map(function (r) { return chgRow(r, false); }).join('') + '</div></div></div></div>';
+    });
+    h += '</div>';
+    var nl = notesLists();
+    var sum = lang === 'ru' ? '«да»: ' + nl.yes.length + ' · не решено: ' + nl.open.length + ' · ждут Давида: ' + nl.q.length
+                            : nl.yes.length + ' yes · ' + nl.open.length + ' open · ' + nl.q.length + ' waiting for David';
+    h += '<button type="button" class="entry press" data-act="notes-open" style="margin-top:8px"><span class="ico">' + I.doc + '</span><span class="entry-b"><b>' + t('notesT') + '</b><small class="num">' + sum + '</small></span><span class="chev-r">' + I.right + '</span></button>';
+    return h;
+  }
+
+  /* one task on the week's map */
+  function node(id) {
+    var m = MAPT[id], st = m.st;
+    if (m.ses && S.done[m.ses]) st = 'done';
+    /* the map shows deadlines and what is done, never who is working right now; a passed deadline stays neutral */
+    var s = st === 'done' ? '<span class="nst s-done">' + I.check + t('mDone') + '</span>'
+      : st === 'moved' ? '<span class="nst s-moved num">' + I.flag + '<s>' + dowLc(m.from) + '</s>→ ' + dowLc(m.dl) + '</span>'
+      : st === 'not' ? '<span class="nst num">' + I.flag + t('mWas') + dowLc(m.dl) + '</span>'
+      : st === 'now' ? '<span class="nst s-now">' + I.flag + t('todayLc') + '</span>'
+      : '<span class="nst num">' + I.flag + dowLc(m.dl) + '</span>';
+    var key = st === 'done' ? 0 : (st === 'moved' ? 1 : (st === 'not' ? 2 : -1));
+    var dim = S.mapf !== null && S.mapf !== key;
+    return '<div class="node' + (dim ? ' is-dim' : '') + '">' + av(m.who, true) + '<span class="node-b"><b>' + L(m.t) + '</b><small><span>' +
+      L(PEOPLE[m.who].n) + (m.who === 'da' ? ' · ' + t('youTag') : '') + '</span>' + s + '</small></span></div>';
+  }
+  function vMap(seg) {
+    var counts = [doneCount(), 2, 1], cls = ['t-done', 't-moved', 't-not'];
+    var h = '<div class="maptop">' + seg + '<div class="seg3" role="group">' + t('seg').map(function (s, i) {
+      return '<button type="button" class="tile press ' + cls[i] + '" data-act="mapf:' + i + '" aria-pressed="' + (S.mapf === i ? 'true' : 'false') + '"><b class="num">' + counts[i] + '</b><span>' + s + '</span></button>';
+    }).join('') + '</div></div>';
+    GOALS.forEach(function (g) {
+      h += '<section class="goalg"><p class="caps">' + (g.week ? t('goalK') : t('goalK2')) + '</p><h3>' + L(g.g) + '</h3>';
+      g.chains.forEach(function (c) {
+        h += '<div class="chain">' + c.map(node).join('<span class="then">' + I.arrow + '<i>' + t('then2') + '</i></span>') + '</div>';
+      });
+      if (g.par.length) h += '<p class="caps">' + t('par') + '</p><div class="par">' + g.par.map(node).join('') + '</div>';
+      h += '</section>';
+    });
+    return h;
+  }
+  function clapCount(f) { return f.from.length + (S.clap[f.id] ? 1 : 0); }
+  function vPeople() {
+    return '<ul class="group">' + TEAM.map(function (p) {
+      var P = PEOPLE[p.id];
+      var body = p.fin.map(function (f) {
+        var names = f.from.map(function (id) { return L(PEOPLE[id].n); }).concat(S.clap[f.id] ? [t('andYou')] : []).join(', ');
+        var c = '<span class="e">👏</span><span class="num">' + clapCount(f) + '</span>';
+        return '<div class="frow"><button type="button" class="frow-t" data-act="who:' + f.id + '"><span>' + L(f.t) + '</span>' + (S.who[f.id] ? '<small>' + t('from') + names + '</small>' : '') + '</button>' +
+          (p.me ? '<span class="clap">' + c + '</span>'
+                : '<button type="button" class="clap press" id="clap-' + f.id + '" data-act="clap:' + f.id + '" aria-pressed="' + (S.clap[f.id] ? 'true' : 'false') + '" aria-label="' + t('respect') + '">' + c + '</button>') + '</div>';
+      }).join('');
+      if (!p.fin.length) body = '<p class="wip">' + t('wip') + L(p.wip) + '</p>';
+      return '<li class="person">' + av(p.id) + '<div><div class="person-n">' + L(P.n) + (p.me ? ' <small>· ' + t('youTag') + '</small>' : '') + '</div>' + body + '</div></li>';
+    }).join('') + '</ul>';
+  }
+  function vTeam() {
+    var h = head(t('team'), t('teamSub'));
+    var seg = '<div class="seg2" role="group">' + t('tseg').map(function (s, i) {
+      return '<button type="button" data-act="tseg:' + i + '" aria-pressed="' + (S.tseg === i ? 'true' : 'false') + '">' + s + '</button>';
+    }).join('') + '</div>';
+    return h + (S.tseg === 0 ? vMap(seg) : '<div class="maptop">' + seg + '</div>' + vPeople());
+  }
+
+  /* ---------- sheets ---------- */
+  function sec(text) { return '<h3 class="sec caps">' + text + '</h3>'; }
+  function trail() {
+    var items = TRAIL.slice();
+    if (S.slip.step === 'done') {
+      var a = ANS.filter(function (x) { return x.k === S.slip.ans; })[0];
+      items.push([{ en: 'Tue 1 Dec', ru: 'вт, 1 дек' }, L(a.t) + '. ' + L(FIX[a.k].ok) + '. ' + t('saidYes'), true]);
+    }
+    return sec(t('history')) + '<ol class="trail">' + items.map(function (r) {
+      return '<li' + (r[2] ? ' class="is-new"' : '') + '><div><span class="when num">' + capFirst(L(r[0])) + '</span><span class="what">' + L(r[1]) + '</span></div></li>';
+    }).join('') + '</ol>';
+  }
+  function shSlip() {
+    var s = S.slip, h = '';
+    if (s.step === 'q') {
+      h += '<p class="eyebrow">' + t('slipEyebrow') + '</p><h2>' + L(TASK.risk.t) + '</h2><p class="question">' + t('q') + '</p>';
+      h += '<div class="group">' + ANS.map(function (a) {
+        return '<button type="button" class="ans" data-act="ans:' + a.k + '"><span class="ico">' + I[a.ic] + '</span><span>' + L(a.t) + '</span><span class="chev-r">' + I.right + '</span></button>';
+      }).join('') + '</div><p class="hint">' + t('early') + '</p>' + trail();
+    } else if (s.step === 'fix') {
+      var f = FIX[s.ans], a = ANS.filter(function (x) { return x.k === s.ans; })[0];
+      h += '<button type="button" class="back" data-act="slip-back">' + I.right + L(a.t) + '</button><h2>' + L(f.h) + '</h2>';
+      if (f.rows) h += '<div class="group">' + f.rows.map(function (r) {
+        return '<div class="ba"><span>' + L(r[0]) + '</span><span class="num">' + (r[1] ? '<s>' + L(r[1]) + '</s><span class="arr">→</span>' : '') + L(r[2]) + (r[3] ? '<small>' + L(r[3]) + '</small>' : '') + '</span></div>';
+      }).join('') + '</div>';
+      if (f.say) h += '<p class="say">' + L(f.say) + '</p>';
+      if (f.note) h += '<p class="note">' + L(f.note) + '</p>';
+      h += '<button type="button" class="btn primary wide press" data-act="slip-yes">' + L(f.yes) + '</button>';
+    } else {
+      var g = FIX[s.ans];
+      h += '<div class="okbox just"><span class="bigtick">' + I.check + '</span><b>' + L(g.ok) + '</b><span>' + L(g.okS) + '</span></div>' + trail() +
+        '<button type="button" class="btn soft wide press" data-act="sheet-close">' + t('close') + '</button>';
+    }
+    return h;
+  }
+  function freeSlots(id) {
+    var me = S.ses[id], dl = TASK[me.task].dl, ok = [[me.d, me.s]], late = [];
+    FREE.forEach(function (f) {
+      var clash = Object.keys(S.ses).some(function (k) { var o = S.ses[k]; return o.d === f[0] && f[1] < o.s + o.h && o.s < f[1] + me.h; });
+      if (clash) return;
+      if (f[0] > dl) { if (late.length < 2) late.push([f[0], f[1], true]); } else if (ok.length < 4) ok.push(f);
+    });
+    return ok.concat(late);
+  }
+  function shMove(id) {
+    var x = S.ses[id], T = TASK[x.task];
+    var h = '<p class="eyebrow is-plain">' + t('mvEyebrow') + '</p><h2>' + L(T.t) + '</h2><p class="sub">' + L(PIECE[x.pc]) + '</p>';
+    var slots = freeSlots(id), anyLate = slots.some(function (f) { return f[2]; });
+    h += sec(t('mvFree')) + '<div class="group">' + slots.map(function (f) {
+      var on = f[0] === x.d && f[1] === x.s;
+      return '<button type="button" class="pick" data-act="pick:' + f[0] + ':' + f[1] + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (f[2] ? ' disabled' : '') + '><span class="num">' + capFirst(dayText(f[0])) + ' · ' + tm(f[1], x.h) +
+        (f[2] ? ' <small>· ' + t('mvLate') + '</small>' : '') + '</span>' + I.check + '</button>';
+    }).join('') + '</div>';
+    h += '<p class="note">' + t('dlOn') + dayText(T.dl) + '. ' + t('mvDl') + '</p>';
+    if (anyLate) h += '<button type="button" class="tlink" data-act="ask-anton" style="align-self:flex-start;padding:0 4px">' + t('mvAsk') + '</button>';
+    if (T.wait) h += '<p class="note">' + t('mvWait') + '</p>';
+    return h + '<button type="button" class="btn primary wide press" data-act="sheet-close">' + t('mvDone') + '</button>';
+  }
+  function shNotes() {
+    var n = notesLists();
+    function grp(title, rows) {
+      if (!rows.length) return '';
+      return sec(title + ' · ' + rows.length) + '<div class="group">' + rows.map(function (r) {
+        return '<div class="nrow"><b>' + r.t + '</b><small class="num">' + r.s + '</small></div>';
+      }).join('') + '</div>';
+    }
+    var h = '<p class="eyebrow is-plain">' + t('notesE') + '</p><h2>' + t('notesT') + '</h2>';
+    h += grp(t('nYes'), n.yes) + grp(t('nOpen'), n.open);
+    /* another person's words arrive in the reader's language; the original is one tap away */
+    h += sec(t('nDavid') + ' · ' + n.q.length) + '<div class="group">' + n.q.map(function (q, i) {
+      var orig = lang === 'en' && S.orig[i];
+      return '<div class="nrow is-ask"><b>' + (orig ? q.ru : L(q)) + '</b>' +
+        (lang === 'en' ? '<button type="button" class="trl" data-act="orig:' + i + '">' + (orig ? t('trShow') : t('trFrom')) + '</button>' : '') + '</div>';
+    }).join('') + '</div>';
+    return h + '<a class="tlink" href="#" data-act="doc" style="align-self:center">' + t('notesDoc') + I.out + '</a>';
+  }
+  /* one short check-in on Friday replaces taps after every piece of work */
+  function shCheckin() {
+    if (S.ciSent) return '<div class="okbox just"><span class="bigtick">' + I.check + '</span><b>' + t('ciDone') + '</b><span>' + t('ciDoneS') + '</span></div>' +
+      '<button type="button" class="btn soft wide press" data-act="sheet-close">' + t('close') + '</button>';
+    var h = '<p class="eyebrow is-plain">' + t('ciE') + '</p><h2>' + t('ciT') + '</h2><p class="sub">' + t('ciSub') + '</p>';
+    CI.forEach(function (c) {
+      h += sec(L(c.t)) + '<div class="plain">' + ['ciHard', 'ciLike'].map(function (k, r) {
+        return '<div class="ci"><span>' + t(k) + '</span><div class="seg5">' + [1, 2, 3, 4, 5].map(function (n) {
+          return '<button type="button" data-act="ci:' + c.id + r + ':' + n + '" aria-pressed="' + (S.ci[c.id + r] === n ? 'true' : 'false') + '">' + n + '</button>';
+        }).join('') + '</div></div>';
+      }).join('') + '</div>';
+    });
+    return h + '<p class="note">' + t('ciSee') + '</p><button type="button" class="btn primary wide press" data-act="ci-send">' + t('ciSend') + '</button>';
+  }
+  function shLead() {
+    var h = '<p class="eyebrow is-plain">' + t('leadE') + '</p><h2>' + t('leadT') + '</h2>';
+    LEAD.forEach(function (x) {
+      var pick = S.lead[x.id] || 0, done = S.leadDone[x.id];
+      h += '<div class="lcard" id="lead-' + x.id + '"><span class="caps">' + L(x.kind) + '</span><span class="chg-t">' + L(x.t) + '</span>' + delta(x) +
+        '<p class="why">' + L(x.why) + '</p>';
+      if (done) h += '<span class="mark is-yes">' + I.check + t('leadDone') + L(x.opts[pick]) + '</span>';
+      else h += '<p class="st">' + t('leadSug') + L(x.opts[0]) + '</p><div class="seg2">' + x.opts.map(function (o, i) {
+        return '<button type="button" data-act="lopt:' + x.id + ':' + i + '" aria-pressed="' + (pick === i ? 'true' : 'false') + '">' + L(o) + '</button>';
+      }).join('') + '</div><button type="button" class="btn primary wide press" data-act="ldec:' + x.id + '">' + t('leadOk') + '</button>';
+      h += '</div>';
+    });
+    return h + '<p class="note">' + t('leadNote') + '</p>';
+  }
+  /* shown once on first open ("Before you start"), and any time from the sliders icon */
+  function shSettings() {
+    var first = S.sheet && S.sheet.first;
+    var rec = sec(t('setRec')) + '<div class="plain">' + t('rec').map(function (r) { return '<p>' + r + '</p>'; }).join('') + '</div>';
+    var msg = sec(t('setMsg')) + '<div class="seg2">' + t('setOpt').map(function (o, i) {
+      return '<button type="button" data-act="msg:' + i + '" aria-pressed="' + (S.msg === i ? 'true' : 'false') + '">' + o + '</button>';
+    }).join('') + '</div><p class="note">' + t('setMsgNote') + '</p>';
+    return '<h2>' + (first ? t('toldT') : t('setT')) + '</h2>' + (first ? rec + msg : msg + rec) +
+      (first ? '<button type="button" class="btn primary wide press" data-act="sheet-close">' + t('toldOk') + '</button>' : '');
+  }
+
+  /* ---------- the simple app: two screens, and one card on top only when something needs you ---------- */
+  var CLAP = { m1: 2, psf: 3, ccf: 1, lerr: 2 };
+  function needsMe() {
+    if (S.role ===1) return LEAD.some(function (x) { return !S.leadDone[x.id]; });
+    return !S.confirmed || S.slip.step !== 'done' || !S.ciSent;
+  }
+  function needWrap(inner, cap) { return '<section class="need" id="need"><p class="caps">' + (cap || t('needs')) + '</p>' + inner + '</section>'; }
+  function need() {
+    if (!S.confirmed) return needWrap('<h2>' + t('cfT') + '</h2><p class="sub">' + t('cfS') + '</p><div class="need-rows">' +
+      CHG.filter(function (c) { return !c.anton && S.ans[c.id] !== 'no'; }).map(function (c) {
+        return '<div class="ba"><span class="ba-t">' + L(c.t) + '</span>' + delta(c) + '</div>';
+      }).join('') + '</div><button type="button" class="btn primary wide press" data-act="confirm2">' + t('confirm') + '</button>' +
+      '<button type="button" class="tlink" data-act="chg-open" style="align-self:center">' + t('cfMore') + '</button>');
+    var s = S.slip;
+    if (s.step === 'q') return needWrap('<h2>' + L(TASK.risk.t) + '</h2><p class="sub">' + t('slS') + ' ' + t('q') + '</p><div class="ans4">' +
+      ANS.map(function (a) { return '<button type="button" class="press" data-act="ans:' + a.k + '">' + L(a.t) + '</button>'; }).join('') +
+      '</div><button type="button" class="tlink" data-act="trail-open" style="align-self:flex-start">' + t('history') + '</button>');
+    if (s.step === 'fix') {
+      var f = FIX[s.ans], a = ANS.filter(function (x) { return x.k === s.ans; })[0];
+      var body = f.rows ? '<div class="need-rows">' + f.rows.map(function (r) {
+        return '<div class="ba"><span>' + L(r[0]) + '</span><span class="num">' + (r[1] ? '<s>' + L(r[1]) + '</s><span class="arr">→</span>' : '') + L(r[2]) + (r[3] ? '<small>' + L(r[3]) + '</small>' : '') + '</span></div>';
+      }).join('') + '</div>' : '<p class="sub">' + L(f.say) + '</p>';
+      return needWrap('<button type="button" class="back" data-act="slip-back">' + I.right + L(a.t) + '</button><h2>' + L(f.h) + '</h2>' + body +
+        (f.note ? '<p class="sub">' + L(f.note) + '</p>' : '') + '<button type="button" class="btn primary wide press" data-act="slip-yes">' + L(f.yes) + '</button>');
+    }
+    if (!S.ciSent) {   /* one finished task at a time; the second tap moves on by itself */
+      var c = CI[S.ciIdx];
+      return needWrap('<h2>' + L(c.t) + '</h2>' + ['ciHard', 'ciLike'].map(function (k, r) {
+        return '<div class="ci"><span>' + t(k) + '</span><div class="seg5">' + [1, 2, 3, 4, 5].map(function (n) {
+          return '<button type="button" data-act="ci2:' + c.id + r + ':' + n + '" aria-pressed="' + (S.ci[c.id + r] === n ? 'true' : 'false') + '">' + n + '</button>';
+        }).join('') + '</div></div>';
+      }).join('') + '<p class="sub">' + t('ciSub') + '</p>', t('ciCard') + ' · ' + (S.ciIdx + 1) + '/' + CI.length);
+    }
+    return '<p class="note">' + t('allClear') + '</p>';
+  }
+  function leadCards() {
+    return LEAD.map(function (x) {
+      var pick = S.lead[x.id] || 0, done = S.leadDone[x.id];
+      var h = '<div class="lcard" id="lead-' + x.id + '"><span class="caps">' + L(x.kind) + '</span><span class="chg-t">' + L(x.t) + '</span>' + delta(x) + '<p class="why">' + L(x.why) + '</p>';
+      if (done) h += '<span class="mark is-yes">' + I.check + t('leadDone') + L(x.opts[pick]) + '</span>';
+      else h += '<p class="st">' + t('leadSug') + L(x.opts[0]) + '</p><div class="seg2">' + x.opts.map(function (o, i) {
+        return '<button type="button" data-act="lopt:' + x.id + ':' + i + '" aria-pressed="' + (pick === i ? 'true' : 'false') + '">' + L(o) + '</button>';
+      }).join('') + '</div><button type="button" class="btn primary wide press" data-act="ldec:' + x.id + '">' + t('leadOk') + '</button>';
+      return h + '</div>';
+    }).join('');
+  }
+  function taskState(id) { return S.done[id] ? 'done' : (S.prog[id] ? 'prog' : 'not'); }
+  function dayRows(from) {   /* one plain row per session; tap it to move it */
+    return sesList().filter(function (x) { return x.d >= from; }).map(function (x) {
+      var T = TASK[x.task];
+      return '<button type="button" class="mrow" id="slot-' + x.id + '" data-act="move:' + x.id + '"><span class="mday"><span class="caps">' + DOW[lang][x.d] + '</span><b class="num">' + DNUM[x.d] + '</b></span>' +
+        '<span class="mrow-b"><b>' + L(T.t) + '</b><small class="num">' + tm(x.s, x.h) + (T.dl === x.d ? ' · ' + t('dlShort') : '') + '</small></span><span class="chev-r">' + I.right + '</span></button>';
+    }).join('');
+  }
+  function shChg() {
+    var after = lang === 'ru' ? 'Твоя неделя после изменений: ' + booked() + ' из ' + hh(HOURS) + ', с запасом.' : 'Your week after the changes: ' + booked() + ' of ' + hh(HOURS) + ', buffer included.';
+    return '<p class="eyebrow is-plain">' + t('notesE') + '</p><h2>' + t('changes') + '</h2><div class="group">' + CHG.map(function (c) { return chgRow(c, true); }).join('') + '</div><p class="note num">' + after + '</p>';
+  }
+  function vMe() {
+    if (S.role ===1) {   /* a team lead: one status with everything that waits for a decision */
+      var n = LEAD.filter(function (x) { return !S.leadDone[x.id]; }).length;
+      return head(t('decT'), lang === 'ru' ? 'Команда 1 · ждут решения: ' + n : 'Team 1 · ' + n + ' waiting for you') + leadCards() + '<p class="note">' + t('leadNote') + '</p>';
+    }
+    var b = booked();
+    var h = head(t('week'), capFirst(dayText(TODAY)) + ' · ' + (lang === 'ru' ? 'занято ' + b + ' из ' + hh(HOURS) : b + ' of ' + hh(HOURS) + ' booked')) + need();
+    h += lbl(t('today')) + '<div class="group">' + sesList().filter(function (x) { return x.d === TODAY; }).map(function (x) {
+      var T = TASK[x.task], st = taskState(x.id), due = T.dl === TODAY;
+      return '<button type="button" class="mrow" data-act="task:' + x.id + '"><span class="mrow-b"><b>' + L(T.t) + '</b><small class="num">' + tm(x.s, x.h) + ' · <span class="' + (due ? 'is-due' : '') + '">' +
+        (due ? t('dlToday') : t('dlOn') + dowLc(T.dl)) + '</span></small></span><span class="mst s-' + st + '">' + (st === 'done' ? I.check + t('done') : (st === 'prog' ? t('stProg') : t('stNot'))) +
+        '</span><span class="chev-r">' + I.right + '</span></button>';
+    }).join('') + '</div>';
+    h += lbl(t('later')) + '<div class="group">' + dayRows(TODAY + 1) + '</div>';
+    return h + '<p class="note">' + t('voiceHint') + '</p><button type="button" class="tlink" data-act="settings" style="align-self:flex-start;padding:0 4px">' + t('setRec') + '</button>';
+  }
+  function nodeC(id) {   /* a finished task can be thanked right on the map */
+    var m = MAPT[id], html = node(id);
+    if (!(m.st === 'done' || (m.ses && S.done[m.ses]))) return html;
+    var c = '<span class="e">👏</span><span class="num">' + ((CLAP[id] || 0) + (S.clap[id] ? 1 : 0)) + '</span>';
+    var btn = m.who === 'da' ? '<span class="clap">' + c + '</span>'
+      : '<button type="button" class="clap press" id="clap-' + id + '" data-act="clap:' + id + '" aria-pressed="' + (S.clap[id] ? 'true' : 'false') + '" aria-label="' + t('respect') + '">' + c + '</button>';
+    return html.replace(/<\/div>$/, btn + '</div>');
+  }
+  function vTeamMap() {
+    var dn = doneCount();
+    var h = head(t('teamT'), lang === 'ru' ? '30 ноя – 6 дек · готово ' + dn + ' из ' + TASKS_N + ' · перенесено 2' : '30 Nov – 6 Dec · ' + dn + ' of ' + TASKS_N + ' done · 2 moved');
+    GOALS.forEach(function (g) {
+      h += '<section class="goalg"><p class="caps">' + (g.week ? t('goalK') : t('goalK2')) + '</p><h3>' + L(g.g) + '</h3>';
+      g.chains.forEach(function (c) { h += '<div class="chain">' + c.map(nodeC).join('<span class="then">' + I.arrow + '<i>' + t('then2') + '</i></span>') + '</div>'; });
+      if (g.par.length) h += (g.chains.length ? '<p class="caps">' + t('par') + '</p>' : '') + '<div class="par">' + g.par.map(nodeC).join('') + '</div>';
+      h += '</section>';
+    });
+    return h + '<button type="button" class="entry press" data-act="notes-open" style="margin-top:8px"><span class="ico">' + I.doc + '</span><span class="entry-b"><b>' + t('notesT') + '</b><small>' + t('notesE') + '</small></span><span class="chev-r">' + I.right + '</span></button>';
+  }
+  function shTask(id) {
+    var x = S.ses[id], T = TASK[x.task], st = taskState(id);
+    var h = '<p class="eyebrow is-plain num">' + capFirst(dayText(x.d)) + ' · ' + tm(x.s, x.h) + '</p><h2>' + L(T.t) + '</h2><p class="sub">' + L(PIECE[x.pc]) + '</p>';
+    h += '<div class="plain">' + kv([['done', T.done], ['goal', T.goal], ['pri', t('pri')[T.pri]], ['dl', capFirst(dayText(T.dl)) + (T.wait ? ' · ' + L(T.wait) : '')]]).replace('class="kv"', 'class="kv" style="padding-top:0"') + '</div>';
+    if (st === 'done') return h + '<p class="note">' + t('merge') + '</p><a class="btn soft wide" href="#" data-act="pr">PR #' + T.prn + I.out + '</a>';
+    if (st === 'prog') return h + '<p class="note">' + t('prDraft') + '</p><a class="btn primary wide press" href="#" data-act="openpr:' + id + '">' + t('makePr') + I.out + '</a>';
+    return h + '<p class="note">' + t('ghNote2') + '</p>';
+  }
+  function shTrail() { return '<h2>' + L(TASK.risk.t) + '</h2>' + trail(); }
+
+  /* ---------- render ---------- */
+  var view = $('#view'), sheet = $('#sheet'), scrim = $('#scrim'), mainbar = $('#mainbar'), stage = $('#stage');
+  var TABS = ['me', 'team'];
+  var STEP = [['map', 'team', ''], ['go:today', 'today', ''], ['go:week', 'week', ''], ['go:changes', 'changes', ''], ['slip-open', '', 'slip'], ['notes-open', '', 'notes'], ['checkin-open', '', 'checkin'], ['lead-open', '', 'lead']];
+  var SHEETS = { slip: shSlip, notes: shNotes, checkin: shCheckin, settings: shSettings, lead: shLead };
+  function render(nav) {
+    var top = nav ? 0 : view.scrollTop;
+    document.documentElement.lang = lang;
+    view.innerHTML = (S.tab === 'team' ? vTeamMap : vMe)();
+    view.classList.toggle('nav', !!nav);
+    var needTap = (S.tab === 'week' || S.tab === 'changes') && !S.confirmed;
+    view.classList.toggle('has-main', needTap);
+    view.classList.toggle('is-map', S.tab === 'team' && S.tseg === 0);
+    view.scrollTop = top;
+    var n = left();
+    $('#tabs').innerHTML = TABS.map(function (k, i) {
+      var badge = k === 'me' && needsMe() ? '<span class="badge is-dot"></span>' : '';
+      return '<button type="button" class="tab" data-act="go:' + k + '"' + (S.tab === k ? ' aria-current="page"' : '') + '><span class="ic">' + (k === 'me' ? I.week : I.team) + badge + '</span>' +
+        (k === 'me' && S.role ===1 ? t('decT') : t('tabs')[i]) + '</button>';
+    }).join('');
+    var kind = S.sheet ? S.sheet.kind : '';
+    var steps = $('#steps');
+    steps.innerHTML = t('who2').map(function (s, i) {   /* the prototype can be seen as an intern or as a team lead */
+      return '<button type="button" class="step" data-act="who2:' + i + '" aria-current="' + (S.role ===i ? 'true' : 'false') + '">' + s + '</button>';
+    }).join('');
+    var cu = steps.querySelector('[aria-current="true"]');
+    if (cu) steps.scrollLeft = Math.max(0, cu.offsetLeft + cu.offsetWidth - steps.clientWidth);
+    $('#lang-ru').setAttribute('aria-pressed', lang === 'ru' ? 'true' : 'false');
+    $('#lang-en').setAttribute('aria-pressed', lang === 'en' ? 'true' : 'false');
+    $('#protoNote').textContent = t('note');
+    $('#protoReset').textContent = t('reset');
+    $('#protoBig').textContent = stage.classList.contains('is-big') ? t('phone') : t('big');
+    if (needTap) {
+      mainbar.hidden = false; mainbar.classList.remove('is-done');
+      mainbar.innerHTML = '<button type="button" class="btn primary wide press" data-act="confirm"' + (booked() > HOURS ? ' disabled' : '') + '>' + t('confirm') + '</button>';
+    } else if (!mainbar.classList.contains('is-done')) { mainbar.hidden = true; }
+    if (S.sheet) $('#sheetBody').innerHTML = kind === 'task' ? shTask(S.sheet.id) : (kind === 'trail' ? shTrail() : (kind === 'chg' ? shChg() : (SHEETS[kind] ? SHEETS[kind]() : shMove(S.sheet.id))));
+  }
+  function just(sel) { var el = $(sel); if (el) el.classList.add('just'); }
+  function openSheet(o) {
+    S.sheet = o; render();
+    sheet.style.transform = ''; sheet.classList.add('on'); scrim.classList.add('on'); sheet.setAttribute('aria-hidden', 'false');
+    $('#sheetBody').scrollTop = 0;
+  }
+  function closeSheet() {
+    if (!S.sheet) return;
+    S.sheet = null; sheet.style.transition = ''; sheet.style.transform = '';
+    sheet.classList.remove('on'); scrim.classList.remove('on'); scrim.style.opacity = ''; sheet.setAttribute('aria-hidden', 'true');
+    render();
+  }
+  var toastT;
+  function toast(msg) {
+    var el = $('#toast'); el.firstChild.textContent = msg; el.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 3000);
+  }
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }
+  function go(tab) {
+    if (S.sheet) closeSheet();
+    S.tab = tab; render(true);
+    try { history.replaceState(null, '', '#' + (tab === 'team' ? (S.tseg ? 'people' : 'map') : tab)); } catch (e) {}
+    /* told once, plainly: what is recorded and who sees it, the first time a person opens their own day */
+    if (tab === 'today' && !S.told) { S.told = true; openSheet({ kind: 'settings', first: true }); }
+  }
+
+  /* ---------- actions ---------- */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    var p = el.getAttribute('data-act').split(':'), a = p[0], v = p[1], fromStep = el.hasAttribute('data-step');
+    if (el.tagName === 'A') e.preventDefault();
+    if (a === 'go') go(v);
+    else if (a === 'map') { S.tseg = 0; go('team'); }
+    else if (a === 'tseg') { S.tseg = +v; render(); }
+    else if (a === 'mapf') { S.mapf = S.mapf === +v ? null : +v; render(); }
+    else if (a === 'lang') { lang = v; try { localStorage.setItem(KEY, v); } catch (err) {} render(); }
+    else if (a === 'big') { stage.classList.toggle('is-big'); render(); }
+    else if (a === 'reset') { S = fresh(); mainbar.classList.remove('is-done'); sheet.classList.remove('on'); scrim.classList.remove('on'); render(true); }
+    else if (a === 'toggle') {
+      S.open[v] = !S.open[v];
+      var box = el.parentNode; box.classList.toggle('open', S.open[v]); el.setAttribute('aria-expanded', S.open[v] ? 'true' : 'false');
+    }
+    else if (a === 'grp') {
+      S.grp[v] = !S.grp[v];
+      el.parentNode.classList.toggle('open', S.grp[v]); el.setAttribute('aria-expanded', S.grp[v] ? 'true' : 'false');
+    }
+    else if (a === 'openpr') { S.done[v] = true; buzz(); toast(t('prOpened')); render(); just('#ses-' + v + ' .donepill'); }
+    else if (a === 'pr') toast(t('prToast'));
+    else if (a === 'doc') toast(t('docToast'));
+    else if (a === 'ask-anton') toast(t('askToast'));
+    else if (a === 'confirm') {
+      S.confirmed = true; buzz();
+      mainbar.classList.add('is-done'); mainbar.innerHTML = '<button type="button" class="btn primary wide" disabled style="opacity:1">' + I.check + t('weekOk') + '</button>';
+      render();
+      Array.prototype.forEach.call(view.querySelectorAll('.slot.is-ok'), function (s, i) { s.style.animationDelay = (i * 45) + 'ms'; s.classList.add('just'); });
+      setTimeout(function () { mainbar.style.opacity = '0'; }, 1300);
+      setTimeout(function () { mainbar.classList.remove('is-done'); mainbar.style.opacity = ''; mainbar.hidden = true; }, 1600);
+    }
+    else if (a === 'move') openSheet({ kind: 'move', id: v });
+    else if (a === 'pick') { var x = S.ses[S.sheet.id]; x.d = +v; x.s = +p[2]; buzz(); render(); }
+    else if (a === 'msg') { S.msg = +v; render(); }
+    else if (a === 'sheet-close') closeSheet();
+    else if (a === 'decline') { S.ans[v] = 'no'; render(); }
+    else if (a === 'accept') { S.ans[v] = ''; render(); }
+    else if (a === 'ci') { S.ci[v] = +p[2]; render(); }
+    else if (a === 'ci-send') { S.ciSent = true; buzz(); render(); }
+    else if (a === 'checkin-open') { if (fromStep) S.tab = 'today'; openSheet({ kind: 'checkin' }); }
+    else if (a === 'lead-open') { if (fromStep) S.tab = 'team'; openSheet({ kind: 'lead' }); }
+    else if (a === 'orig') { S.orig[v] = !S.orig[v]; render(); }
+    else if (a === 'confirm2') { S.confirmed = true; buzz(); render(); toast(t('weekOk')); }
+    else if (a === 'chg-open') openSheet({ kind: 'chg' });
+    else if (a === 'ci2') {
+      S.ci[v] = +p[2];
+      var cur = CI[S.ciIdx];
+      if (S.ci[cur.id + '0'] && S.ci[cur.id + '1']) { if (S.ciIdx + 1 < CI.length) S.ciIdx++; else { S.ciSent = true; toast(t('ciDone') + '. ' + t('ciDoneS')); } }
+      buzz(); render();
+    }
+    else if (a === 'task') openSheet({ kind: 'task', id: v });
+    else if (a === 'trail-open') openSheet({ kind: 'trail' });
+    else if (a === 'who2') { S.role = +v; S.tab = 'me'; if (S.sheet) closeSheet(); render(true); }
+    else if (a === 'lopt') { S.lead[v] = +p[2]; render(); }
+    else if (a === 'ldec') { S.leadDone[v] = true; buzz(); render(); just('#lead-' + v + ' .mark'); }
+    else if (a === 'clap') { S.clap[v] = !S.clap[v]; if (S.clap[v]) buzz(); render(); if (S.clap[v]) just('#clap-' + v); }
+    else if (a === 'who') { S.who[v] = !S.who[v]; render(); }
+    else if (a === 'slip-open') { if (fromStep) S.tab = 'today'; openSheet({ kind: 'slip' }); }
+    else if (a === 'notes-open') { if (fromStep) S.tab = 'changes'; openSheet({ kind: 'notes' }); }
+    else if (a === 'settings') openSheet({ kind: 'settings' });
+    else if (a === 'ans') { S.slip = { step: 'fix', ans: v }; render(); $('#sheetBody').scrollTop = 0; }
+    else if (a === 'slip-back') { S.slip = { step: 'q', ans: null }; render(); }
+    else if (a === 'slip-yes') {
+      if (S.slip.ans === 'longer') S.ses.s6 = { task: 'risk', pc: 'r2', d: 2, s: 14, h: 2, h0: 2 };
+      S.slip.step = 'done'; buzz(); render(); $('#sheetBody').scrollTop = 0;
+      toast(L(FIX[S.slip.ans].ok) + '. ' + L(FIX[S.slip.ans].okS));
+    }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
+
+  /* drag the sheet down to close it: 1:1 with the finger, a flick is enough */
+  (function () {
+    var grab = $('#grab'), on = false, pid = null, y0 = 0, yl = 0, tl = 0, vy = 0;
+    grab.addEventListener('pointerdown', function (e) {
+      if (on) return;
+      on = true; pid = e.pointerId; y0 = yl = e.clientY; tl = e.timeStamp; vy = 0;
+      try { grab.setPointerCapture(pid); } catch (err) {}
+      sheet.style.transition = 'none';
+    });
+    grab.addEventListener('pointermove', function (e) {
+      if (!on || e.pointerId !== pid) return;
+      var dy = e.clientY - y0, dt = e.timeStamp - tl;
+      if (dt > 0) vy = (e.clientY - yl) / dt;
+      yl = e.clientY; tl = e.timeStamp;
+      var y = dy > 0 ? dy : dy * .2;
+      sheet.style.transform = 'translateY(' + y + 'px)';
+      scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, dy) / sheet.offsetHeight));
+    });
+    function end(e) {
+      if (!on || e.pointerId !== pid) return;
+      on = false;
+      var dy = e.clientY - y0;
+      sheet.style.transition = ''; scrim.style.opacity = '';
+      if (dy > sheet.offsetHeight * .3 || vy > .5) closeSheet(); else sheet.style.transform = '';
+    }
+    grab.addEventListener('pointerup', end);
+    grab.addEventListener('pointercancel', end);
+  })();
+
+  /* a plain #name opens a screen: map, people, today, week, changes, slip, notes (add -ru or -en for the language) */
+  function fromHash() {
+    var m = /^#?([a-z]+)(?:-(ru|en))?$/.exec(location.hash || '');
+    if (!m) return false;
+    if (m[2]) lang = m[2];
+    var k = m[1];
+    if (k === 'slip') { S.tab = 'today'; openSheet({ kind: 'slip' }); return true; }
+    if (k === 'notes') { S.tab = 'changes'; openSheet({ kind: 'notes' }); return true; }
+    if (k === 'checkin') { S.tab = 'today'; openSheet({ kind: 'checkin' }); return true; }
+    if (k === 'lead') { S.tab = 'team'; openSheet({ kind: 'lead' }); return true; }
+    if (k === 'map' || k === 'people' || k === 'team') { if (S.sheet) closeSheet(); S.tab = 'team'; S.tseg = k === 'people' ? 1 : 0; render(true); return true; }
+    if (TABS.indexOf(k) >= 0) { if (S.sheet) closeSheet(); S.tab = k; render(true); return true; }
+    return false;
+  }
+  window.addEventListener('hashchange', fromHash);
+  if (!fromHash()) render(true);
+})();
+</script>
+
+<script>(function(){try{var tg=window.Telegram&&window.Telegram.WebApp;if(tg&&tg.ready){tg.ready();if(tg.expand)tg.expand();}}catch(e){}})();</script>
+</body></html>
