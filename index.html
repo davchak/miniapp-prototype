@@ -102,6 +102,18 @@
   .av.sm { width: 26px; height: 26px; font-size: 12px; }
   .av-1 { background: var(--h1); } .av-2 { background: var(--h2); } .av-3 { background: var(--h3); } .av-4 { background: var(--h4); } .av-5 { background: var(--h5); }
   .lbl { padding: 8px 4px 0; }
+  /* talk to the agent: the one button that is on every screen */
+  .talk { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 22px; flex: none; margin-top: 2px; }
+  .talk-hint { text-align: center; }
+  .mic { width: 88px; height: 88px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 40px; align-self: center; margin: 4px 0 8px; transition: background-color 160ms ease, transform 120ms var(--ease-out); }
+  .mic.is-rec { background: var(--no); color: var(--bg); }
+  .talk-row { display: flex; gap: 8px; align-items: center; }
+  .talk-row input { flex: 1; min-width: 0; height: 48px; border-radius: var(--r-ctl); border: 0; padding: 0 14px; font: inherit; font-size: 16px; background: var(--surface); color: var(--ink); }
+  .talk-row input::placeholder { color: var(--ink3); }
+  .talk-row button { width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: inline-flex; align-items: center; justify-content: center; font-size: 22px; flex: none; }
+  .bub { background: var(--surface); border-radius: var(--r-card); padding: 12px 14px; font-size: 16px; line-height: 1.35; }
+  .bub.is-me { background: var(--accent-soft); align-self: flex-end; max-width: 88%; }
+  .bub small { display: block; font-size: 12px; font-weight: 600; color: var(--ink2); margin-bottom: 2px; }
   .group { background: var(--surface); border-radius: var(--r-card); overflow: hidden; }
   .group > * + * { border-top: 1px solid var(--line); }
   .note { font-size: 14px; color: var(--ink2); padding: 0 4px; text-wrap: pretty; }
@@ -593,6 +605,11 @@
 
   var TX = {
     en: {
+      talkT: 'Tell the agent', talkHint: 'Tap and speak, or type. No need to leave this screen.', talkRec: 'Listening… tap again to send.',
+      talkMic: 'Record a voice message', talkPh: 'Or type here', talkYou: 'You', talkAgent: 'The agent', talkAgain: 'Say something else',
+      talkHeard: 'I can’t work on Thursday morning.',
+      talkReply: 'Got it. I moved CSV import from Thu 10:00 to Wed 16:00. Its deadline on Friday holds.',
+      talkReplyT: 'In the real app the agent answers here and makes the change for you.',
       needs: 'Needs you', cfT: 'Confirm your week', cfS: 'You missed Monday’s call. This is new for you:', cfMore: 'Details',
       later: 'Rest of the week', thisWeek: 'This week', dlShort: 'deadline', slCap: 'deadline was yesterday',
       ciCard: 'Friday check-in', allClear: 'Nothing needs you right now.',
@@ -649,6 +666,11 @@
             'The team sees the week’s map (every task, its owner, its deadline, done or not), the changes from each call, and respect.']
     },
     ru: {
+      talkT: 'Сказать агенту', talkHint: 'Нажми и говори или напиши. Выходить отсюда не нужно.', talkRec: 'Слушаю… нажми ещё раз, чтобы отправить.',
+      talkMic: 'Записать голосовое', talkPh: 'Или напиши здесь', talkYou: 'Ты', talkAgent: 'Агент', talkAgain: 'Сказать ещё что-нибудь',
+      talkHeard: 'Я не могу работать в четверг утром.',
+      talkReply: 'Понял. Перенёс «Импорт CSV» с чт, 10:00 на ср, 16:00. Дедлайн в пятницу в силе.',
+      talkReplyT: 'В настоящем приложении агент ответит здесь и сам внесёт изменение.',
       needs: 'Ждёт тебя', cfT: 'Подтверди свою неделю', cfS: 'Тебя не было на созвоне в понедельник. Вот что нового:', cfMore: 'Подробнее',
       later: 'Дальше на неделе', thisWeek: 'Эта неделя', dlShort: 'дедлайн', slCap: 'дедлайн был вчера',
       ciCard: 'Пятничный чек-ин', allClear: 'Сейчас от тебя ничего не нужно.',
@@ -754,7 +776,7 @@
   /* ---------- state ---------- */
   function fresh() {
     return {
-      tab: 'me', role: 0, ciIdx: 0, tseg: 0, mapf: null, prog: { s1: true }, done: { sa: true }, confirmed: false, clap: {}, who: {}, grp: {}, open: {}, msg: 0, ci: {}, ciSent: false, told: false, lead: {}, leadDone: {}, orig: {},
+      tab: 'me', role: 0, ciIdx: 0, talk: { step: 'idle' }, tseg: 0, mapf: null, prog: { s1: true }, done: { sa: true }, confirmed: false, clap: {}, who: {}, grp: {}, open: {}, msg: 0, ci: {}, ciSent: false, told: false, lead: {}, leadDone: {}, orig: {},
       ses: {
         sa: { task: 'lerr', pc: 'le', d: 0, s: 12, h: 2, h0: 2, past: true },
         s0: { task: 'risk', pc: 'r1', d: 0, s: 16, h: 2, h0: 2, past: true },
@@ -810,8 +832,9 @@
 
   /* ---------- views ---------- */
   function head(title, sub, gear) {
+    /* always there, on every screen: tell the agent something by voice or text without leaving the app */
     return '<header class="hd"><div><h1>' + title + '</h1><p class="sub">' + sub + '</p></div>' +
-      (gear ? '<button type="button" class="gear" data-act="settings" aria-label="' + t('setT') + '">' + I.sliders + '</button>' : '') + '</header>';
+      '<button type="button" class="talk press" data-act="talk-open" aria-label="' + t('talkT') + '">' + I.mic + '</button></header>';
   }
   function lbl(text) { return '<p class="lbl caps">' + text + '</p>'; }
 
@@ -1164,7 +1187,7 @@
     var b = booked();
     var h = head(t('week'), capFirst(dayText(TODAY)) + ' · ' + (lang === 'ru' ? 'занято ' + b + ' из ' + hh(HOURS) : b + ' of ' + hh(HOURS) + ' booked')) + need();
     h += lbl(t('thisWeek')) + '<div class="group">' + dayRows(TODAY) + '</div>';
-    return h + '<p class="note">' + t('voiceHint') + '</p><button type="button" class="tlink" data-act="settings" style="align-self:flex-start;padding:0 4px">' + t('setRec') + '</button>';
+    return h + '<button type="button" class="tlink" data-act="settings" style="align-self:center">' + t('setRec') + '</button>';
   }
   function vMeOld(h) {
     h += lbl(t('today')) + '<div class="group">' + sesList().filter(function (x) { return x.d === TODAY; }).map(function (x) {
@@ -1174,7 +1197,7 @@
         '</span><span class="chev-r">' + I.right + '</span></button>';
     }).join('') + '</div>';
     h += lbl(t('later')) + '<div class="group">' + dayRows(TODAY + 1) + '</div>';
-    return h + '<p class="note">' + t('voiceHint') + '</p><button type="button" class="tlink" data-act="settings" style="align-self:flex-start;padding:0 4px">' + t('setRec') + '</button>';
+    return h + '<button type="button" class="tlink" data-act="settings" style="align-self:center">' + t('setRec') + '</button>';
   }
   function nodeC(id) {   /* a finished task can be thanked right on the map */
     var m = MAPT[id], html = node(id);
@@ -1213,11 +1236,25 @@
   }
   function shTrail() { return '<h2>' + L(TASK.risk.t) + '</h2>' + trail(); }
 
+  /* ---------- talk to the agent ---------- */
+  I.mic = sv('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>');
+  I.up = sv('<path d="M12 19V6M6.5 11.5L12 6l5.5 5.5"/>');
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function shTalk() {
+    var k = S.talk, h = '<h2>' + t('talkT') + '</h2>';
+    if (k.step === 'sent') return h + '<div class="bub is-me"><small>' + t('talkYou') + '</small>' + esc(k.text) + '</div>' +
+      '<div class="bub"><small>' + t('talkAgent') + '</small>' + (k.typed ? t('talkReplyT') : t('talkReply')) + '</div>' +
+      '<button type="button" class="btn soft wide press" data-act="talk-again">' + t('talkAgain') + '</button>';
+    return h + '<p class="sub talk-hint">' + (k.step === 'rec' ? t('talkRec') : t('talkHint')) + '</p>' +
+      '<button type="button" class="mic press' + (k.step === 'rec' ? ' is-rec' : '') + '" data-act="talk-mic" aria-label="' + t('talkMic') + '">' + I.mic + '</button>' +
+      '<form class="talk-row" id="talkForm"><input id="talkInput" type="text" enterkeyhint="send" autocomplete="off" placeholder="' + t('talkPh') + '"><button type="submit" aria-label="' + t('ciSend') + '">' + I.up + '</button></form>';
+  }
+
   /* ---------- render ---------- */
   var view = $('#view'), sheet = $('#sheet'), scrim = $('#scrim'), mainbar = $('#mainbar'), stage = $('#stage');
   var TABS = ['me', 'team'];
   var STEP = [['map', 'team', ''], ['go:today', 'today', ''], ['go:week', 'week', ''], ['go:changes', 'changes', ''], ['slip-open', '', 'slip'], ['notes-open', '', 'notes'], ['checkin-open', '', 'checkin'], ['lead-open', '', 'lead']];
-  var SHEETS = { slip: shSlip, notes: shNotes, checkin: shCheckin, settings: shSettings, lead: shLead };
+  var SHEETS = { slip: shSlip, notes: shNotes, checkin: shCheckin, settings: shSettings, lead: shLead, talk: shTalk };
   function render(nav) {
     var top = nav ? 0 : view.scrollTop;
     document.documentElement.lang = lang;
@@ -1323,6 +1360,13 @@
     else if (a === 'orig') { S.orig[v] = !S.orig[v]; render(); }
     else if (a === 'confirm2') { S.confirmed = true; buzz(); render(); toast(t('weekOk')); }
     else if (a === 'chg-open') openSheet({ kind: 'chg' });
+    else if (a === 'talk-open') { S.talk = { step: 'idle' }; openSheet({ kind: 'talk' }); }
+    else if (a === 'talk-again') { S.talk = { step: 'idle' }; render(); }
+    else if (a === 'talk-mic') {
+      if (S.talk.step !== 'rec') S.talk = { step: 'rec' };
+      else { S.talk = { step: 'sent', text: t('talkHeard'), typed: false }; S.ses.s3.d = 2; S.ses.s3.s = 16; }   /* the agent does what was said */
+      buzz(); render();
+    }
     else if (a === 'ldec2') { S.lead[v] = 1; S.leadDone[v] = true; buzz(); render(); }
     else if (a === 'ci2') {
       S.ci[v] = +p[2];
@@ -1349,6 +1393,12 @@
     }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
+  document.addEventListener('submit', function (e) {
+    if (e.target.id !== 'talkForm') return;
+    e.preventDefault();
+    var v = ($('#talkInput').value || '').trim();
+    if (v) { S.talk = { step: 'sent', text: v, typed: true }; render(); }
+  });
 
   /* drag the sheet down to close it: 1:1 with the finger, a flick is enough */
   (function () {
